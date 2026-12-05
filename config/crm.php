@@ -5,6 +5,8 @@ return [
     // workspace from its own hostname, e.g. crm.karossytravels.online.
     'domain' => env('CRM_DOMAIN', env('CRM_HOST')),
 
+    'timezone' => env('CRM_TIMEZONE', 'Africa/Lagos'),
+
     'modules' => [
         'sales' => ['label' => 'Sales', 'eyebrow' => 'Revenue workspace', 'icon' => 'bi-kanban', 'description' => 'Manage leads, deal stages, quotes, invoices, payments and commissions in one pipeline.'],
         'activities' => ['label' => 'Activities', 'eyebrow' => 'Customer timeline', 'icon' => 'bi-check2-square', 'description' => 'Capture notes, tasks, meetings, follow-ups, emails and internal comments against every customer and booking.'],

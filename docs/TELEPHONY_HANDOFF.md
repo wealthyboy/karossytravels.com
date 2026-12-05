@@ -46,3 +46,13 @@ RTP socket was loopback-only. Endpoint 1001 now uses media_address=139.59.168.63
 
 ## End call control 2026-12-04
 Incoming card hid all actions after connection. Updated karossy-incoming-call-ui.js to retain actions during active calls, hide Answer and relabel Decline to End call, reusing the existing SIP BYE handler. node --check passed. Browser test answered internal Wait120 call then clicked card End call: Phone ready restored and microphone stopped.
+
+## Staff queue and monitoring (5 December 2026)
+
+- Staff accounts Jacob 1–3 use separate endpoints 1002–1004; passwords remain outside source control.
+- `/team` is restricted to `team.manage`, including super administrators. Presence checks run every 30 seconds; online expires after 90 seconds and away after five minutes without visible interaction. Connected minutes are an estimate, not attendance or productivity evidence.
+- `/tasks` assigns to available, active customer-service/operations staff with a recent check-in, choosing the smallest open workload. Staff see their own tasks; managers see all. Assignment and progress are recorded in CRM activities.
+- `/etc/asterisk/pjsip_karossy_staff.conf` is generated privately by `telephony:staff-endpoints`, owned by asterisk with mode 640. Never commit it.
+- `karossy-queue-sync.timer` runs every five seconds to update queue membership from CRM availability. Inbound routing uses `Queue(karossy-staff,tT,,,120)` followed by the existing owner extension 1001 as fallback.
+- Backups before the queue change are in `/root/karossy-recovery/staff-routing`. No Asterisk reinstall or restart was needed.
+- Live verification: Jacob 1 signed in, registered extension 1002, joined the queue, received and answered an internal test call, then ended it in the CRM. A task created by the owner automatically assigned to Jacob 1 and was completed from that staff account. External caller audio and multi-agent rotation still need a real-call test with multiple staff online.
