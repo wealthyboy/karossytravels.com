@@ -18,6 +18,7 @@ final class CrmStaffRoutingTest extends TestCase
         $user = User::factory()->create(['account_type' => 'admin', 'status' => 'active']);
         $user->roles()->attach($role);
         CallCenterExtension::create(['user_id' => $user->id, 'extension' => $extension, 'status' => $status, 'can_receive_calls' => true, 'sip_password' => str_repeat('a', 48)]);
+        \App\Models\StaffSession::create(['user_id'=>$user->id,'session_hash'=>hash('sha256',$extension),'started_at'=>now(),'last_seen_at'=>now()]);
         return $user;
     }
 
@@ -43,6 +44,19 @@ final class CrmStaffRoutingTest extends TestCase
         $this->get('/crm/tasks')->assertOk()->assertDontSee('Private');
         $this->actingAs($two)->put('/crm/tasks/'.$task->id, ['status' => 'completed'])->assertRedirect();
         $this->assertNotNull($task->fresh()->completed_at);
+    }
+
+    public function test_super_user_has_all_permissions_and_staff_presence_is_private(): void
+    {
+        $owner=User::factory()->create(['account_type'=>'admin','status'=>'active']);
+        $owner->roles()->attach(Role::create(['name'=>'super-admin','label'=>'Owner']));
+        $this->assertTrue($owner->hasPermission('future.permission'));
+        $agent=$this->agent('1002');
+        $this->actingAs($agent)->postJson('/crm/presence',['active'=>true])->assertNoContent();
+        $this->get('/crm/team')->assertForbidden();
+        $this->actingAs($owner)->get('/crm/team')->assertOk()->assertSee($agent->email);
+        \App\Models\StaffSession::where('user_id',$agent->id)->update(['last_seen_at'=>now()->subMinutes(2)]);
+        $this->artisan('telephony:queue-config')->doesntExpectOutputToContain('PJSIP/1002')->assertSuccessful();
     }
 
     public function test_phone_credentials_are_encrypted_and_queue_excludes_away_staff(): void

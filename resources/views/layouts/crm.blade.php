@@ -34,6 +34,7 @@
         ]],
         ['label' => 'People & System', 'icon' => 'bi-gear', 'items' => [
             ...(auth()->user()?->hasPermission('team.manage') ? [
+                ['label' => 'Team activity', 'icon' => 'bi-people', 'route' => 'crm.team.index'],
                 ['label' => 'Staff users', 'icon' => 'bi-people', 'route' => 'crm.users.index'],
                 ['label' => 'Roles', 'icon' => 'bi-shield', 'route' => 'crm.roles.index'],
                 ['label' => 'Permissions', 'icon' => 'bi-lock', 'route' => 'crm.permissions.index'],
@@ -77,5 +78,15 @@
 </div>
 <script>document.querySelector('[data-crm-menu]')?.addEventListener('click',()=>document.body.classList.toggle('crm-menu-open'));document.querySelectorAll('[data-crm-nav-toggle]').forEach((toggle)=>toggle.addEventListener('click',()=>{const group=toggle.closest('[data-crm-nav-group]');const open=group.classList.toggle('is-open');toggle.setAttribute('aria-expanded',open?'true':'false')}));</script>
 @stack('scripts')
+<script>
+(() => {
+    let lastActivity = Date.now();
+    ['pointerdown','keydown','scroll','touchstart'].forEach(event => window.addEventListener(event, () => { lastActivity = Date.now(); }, {passive:true}));
+    async function heartbeat() {
+        try { await fetch(@json(route('crm.presence')), {method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':@json(csrf_token())}, body:JSON.stringify({active:document.visibilityState === 'visible' && Date.now()-lastActivity<300000})}); } catch (_) {}
+    }
+    heartbeat(); setInterval(heartbeat,30000);
+})();
+</script>
 </body>
 </html>

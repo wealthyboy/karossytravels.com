@@ -14,6 +14,8 @@ use Illuminate\Auth\Passwords\CanResetPassword;
 
 class User extends Authenticatable implements CanResetPasswordContract
 {
+    public function staffSessions(): HasMany { return $this->hasMany(StaffSession::class); }
+
     public function callExtension(): \Illuminate\Database\Eloquent\Relations\HasOne
     {
         return $this->hasOne(CallCenterExtension::class);
@@ -48,6 +50,8 @@ class User extends Authenticatable implements CanResetPasswordContract
 
     public function hasPermission(string $permission): bool
     {
+        if ($this->isOwner()) return true;
+
         return $this->roles()
             ->whereHas('permissions', fn ($query) => $query->where('name', $permission))
             ->exists();

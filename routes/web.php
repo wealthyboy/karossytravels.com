@@ -151,6 +151,8 @@ Route::middleware('guest')->group(function (): void {
 Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->middleware('auth')->name('logout');
 
 $registerCrmRoutes = function (bool $includeDashboard = true): void {
+    Route::get('/team', [\App\Http\Controllers\Crm\TeamController::class, 'index'])->middleware('permission:team.manage')->name('team.index');
+    Route::post('/presence', [\App\Http\Controllers\Crm\TeamController::class, 'heartbeat'])->middleware('permission:dashboard.view')->name('presence');
     Route::resource('users', UserController::class)->only(['index', 'create', 'store'])->middleware('permission:team.manage');
     Route::delete('/roles/bulk', [RoleController::class, 'bulkDestroy'])->middleware('permission:team.manage')->name('roles.bulk-destroy');
     Route::delete('/permissions/bulk', [PermissionController::class, 'bulkDestroy'])->middleware('permission:team.manage')->name('permissions.bulk-destroy');
