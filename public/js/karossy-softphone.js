@@ -11,13 +11,20 @@ import * as SIP from 'https://cdn.jsdelivr.net/npm/sip.js@0.21.2/lib/index.js';
     if (!toast) return;
     const ringing = currentLabel === 'Incoming call';
     toast.hidden = !session;
-    toast.querySelector('[data-phone-heading]').textContent = ringing ? 'Incoming call' : 'Call in progress';
+    toast.querySelector('[data-phone-heading]').textContent = ringing ? 'Incoming call' : (held ? 'Customer on hold' : 'Call in progress');
+    const holdButton = toast.querySelector('[data-global-hold]');
+    holdButton.hidden = session?.state !== SIP.SessionState.Established;
+    holdButton.disabled = holdPending;
+    holdButton.textContent = holdPending ? (held ? 'Resuming…' : 'Holding…') : (held ? 'Resume' : 'Hold');
+    holdButton.setAttribute('aria-pressed', String(held));
     toast.querySelector('[data-global-answer]').hidden = !ringing;
     toast.querySelector('[data-global-end]').textContent = ringing ? 'Decline' : 'End call';
   };
   let userAgent;
   let registerer;
   let session;
+  let held = false;
+  let holdPending = false;
   let connected = false;
   let connecting = false;
   let retryTimer;
@@ -36,7 +43,7 @@ import * as SIP from 'https://cdn.jsdelivr.net/npm/sip.js@0.21.2/lib/index.js';
     const panel = doc.querySelector('[data-softphone-panel]');
     if (panel) {
       panel.dataset.callState = ringing ? 'ringing' : (active ? 'active' : 'ready');
-      doc.querySelector('[data-softphone-title]').textContent = ringing ? 'Incoming call' : (active ? 'Call in progress' : (connected ? 'Your line is ready' : label));
+      doc.querySelector('[data-softphone-title]').textContent = ringing ? 'Incoming call' : (active ? (held ? 'Customer on hold' : 'Call in progress') : (connected ? 'Your line is ready' : label));
       doc.querySelector('[data-softphone-description]').textContent = session ? 'Use the call controls here or in the top-right popup. You can keep working on other CRM pages.' : 'Set Available to receive calls on any CRM page.';
       doc.querySelector('[data-softphone-caller-wrap]').hidden = !session;
       doc.querySelector('[data-softphone-caller]').textContent = toast?.querySelector('[data-phone-caller]').textContent || 'Unknown caller';
@@ -60,6 +67,8 @@ import * as SIP from 'https://cdn.jsdelivr.net/npm/sip.js@0.21.2/lib/index.js';
 
   const releaseSession = () => {
     session = undefined;
+    held = false;
+    holdPending = false;
     setButton('Call', 'bi-telephone-fill');
     setStatus(connected ? 'Phone ready' : 'Phone offline', connected ? 'ready' : 'neutral');
   };
@@ -202,6 +211,40 @@ import * as SIP from 'https://cdn.jsdelivr.net/npm/sip.js@0.21.2/lib/index.js';
     }
   };
 
+  const toggleHold = async () => {
+    const activeSession = session;
+    if (!activeSession || activeSession.state !== SIP.SessionState.Established || holdPending) return;
+    const nextHeld = !held;
+    const previousOptions = { ...(activeSession.sessionDescriptionHandlerOptionsReInvite || {}) };
+    const setMedia = (enabled) => {
+      const pc = activeSession.sessionDescriptionHandler?.peerConnection;
+      [...(pc?.getSenders() || []), ...(pc?.getReceivers() || [])].forEach(({ track }) => {
+        if (track?.kind === 'audio') track.enabled = enabled;
+      });
+    };
+    holdPending = true;
+    // Stop microphone transmission immediately; Asterisk supplies the hold music.
+    if (nextHeld) setMedia(false);
+    updateToast();
+    const finish = (accepted) => {
+      if (session !== activeSession) return;
+      holdPending = false;
+      if (accepted) held = nextHeld;
+      else activeSession.sessionDescriptionHandlerOptionsReInvite = previousOptions;
+      setMedia(!held);
+      setStatus(accepted ? (held ? 'Customer on hold' : 'Call connected') : (held ? 'Resume failed — try again' : 'Hold failed — try again'), accepted ? 'active' : 'error');
+    };
+    try {
+      // SIP.js generates a hold/resume SDP offer and waits for Asterisk's response.
+      await activeSession.invite({
+        sessionDescriptionHandlerOptions: { ...previousOptions, hold: nextHeld },
+        requestDelegate: { onAccept: () => finish(true), onReject: () => finish(false) }
+      });
+    } catch (error) {
+      console.error('Karossy hold action failed', error);
+      finish(false);
+    }
+  };
   const endCall = async () => {
     if (!session) return;
     try {
@@ -210,6 +253,7 @@ import * as SIP from 'https://cdn.jsdelivr.net/npm/sip.js@0.21.2/lib/index.js';
       else if (session instanceof SIP.Inviter) await session.cancel();
     } catch (error) { setStatus('Could not end call; please retry', 'error'); }
   };
+  document.querySelector('[data-global-hold]')?.addEventListener('click', toggleHold);
   document.querySelector('[data-global-answer]')?.addEventListener('click', answerOrEnd);
   document.querySelector('[data-global-end]')?.addEventListener('click', endCall);
   const bindPage = () => {
