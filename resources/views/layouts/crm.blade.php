@@ -7,6 +7,7 @@
     <title>@yield('title', 'CRM') · Karossy Travels</title>
     <link rel="icon" type="image/png" href="{{ asset('favicon.png') }}">
     @vite(['resources/css/app.css', 'resources/css/crm.css', 'resources/css/crm-calls.css', 'resources/css/crm-customer.css', 'resources/css/crm-operations.css', 'resources/css/crm-travel.css', 'resources/css/crm-flight-quote.css', 'resources/js/app.js'])
+    <link rel="stylesheet" href="{{ asset('css/crm-actions.css').'?v='.filemtime(public_path('css/crm-actions.css')) }}">
 </head>
 <body class="crm-body">
 @php

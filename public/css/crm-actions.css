@@ -1,0 +1,49 @@
+/* Shared CRM action style, including the reused public flight-search form. */
+.crm-body .crm-button,
+.crm-body .crm-travel-search-card .btn-karossy {
+    --bs-btn-bg: var(--crm-blue);
+    --bs-btn-border-color: var(--crm-blue);
+    --bs-btn-color: #fff;
+    --bs-btn-hover-bg: #135fd6;
+    --bs-btn-hover-border-color: #135fd6;
+    --bs-btn-hover-color: #fff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 40px;
+    padding: 10px 16px;
+    border: 1px solid var(--crm-blue);
+    border-radius: 8px;
+    background: var(--crm-blue);
+    color: #fff;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 18px;
+    text-decoration: none;
+    box-shadow: none;
+    transform: none;
+}
+.crm-body .crm-button:hover,
+.crm-body .crm-button:active,
+.crm-body .crm-travel-search-card .btn-karossy:hover,
+.crm-body .crm-travel-search-card .btn-karossy:active {
+    background: #135fd6;
+    border-color: #135fd6;
+    color: #fff;
+    box-shadow: none;
+    transform: none;
+}
+.crm-body .crm-button:focus-visible,
+.crm-body .crm-travel-search-card .btn-karossy:focus-visible {
+    outline: 3px solid #98bfff;
+    outline-offset: 2px;
+}
+.crm-body .crm-travel-search-card .flight-trip-tabs .btn-check:checked + label,
+.crm-body .crm-travel-search-card .flight-swap-button {
+    color: var(--crm-blue);
+}
+.crm-body .crm-travel-search-card .flight-trip-tabs .btn-check:checked + label::after {
+    background: var(--crm-blue);
+}
