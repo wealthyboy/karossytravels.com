@@ -59,6 +59,10 @@ final class MobileCheckoutController extends Controller
                 return $this->holdFlight($request, $offer->fresh()->load('flightSearch'), $data, $primary, $phone, $currency, $rates, $orders, $customerResolver);
             }
 
+            if ($offer->provider === 'amadeus_sandbox') {
+                return response()->json(['message' => 'Online payment is disabled for sandbox offers.', 'error_code' => 'SANDBOX_PAYMENT_DISABLED'], 422);
+            }
+
             return $this->initialize($request, $paystack, $currency, $amount, strtolower($data['contact']['email']), [
                 'travel_offer_id' => $offer->id,
                 'checkout_payload' => [
@@ -76,6 +80,18 @@ final class MobileCheckoutController extends Controller
 
     private function holdFlight(Request $request, TravelOffer $offer, array $data, array $primary, string $phone, string $currency, ExchangeRateService $rates, AirOrderService $orders, CheckoutCustomerResolver $customerResolver): JsonResponse
     {
+        if ($offer->provider === 'amadeus_sandbox') {
+            abort_unless(BookingHoldSetting::current()->enabled, 422, 'Book on hold is unavailable.');
+            $contact = ['email' => strtolower($data['contact']['email']), 'phone' => $phone];
+            $customer = $customerResolver->transientCustomer($primary, $contact);
+            $order = app(\App\Travel\LocalFlightHoldService::class)->create($offer, $customer, $data['travellers'], $contact, $request->user()?->id);
+
+            return ApiResponse::success($request, ['status' => 'pending_payment', 'reference' => $order->reference,
+                'order_id' => $order->id, 'provider_locator' => null, 'seat_reserved' => false,
+                'payment_url' => null, 'payment_due_at' => null,
+                'price' => ['currency' => $order->currency, 'total_minor' => $order->total_minor],
+                'message' => 'Request saved. No seat is reserved; fare and availability must be checked again before payment.'], status: 201);
+        }
         $settings = BookingHoldSetting::current();
         $departure = $offer->flightSearch?->departure_date;
 

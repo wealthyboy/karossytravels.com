@@ -78,6 +78,7 @@ final class FlightSearchService
                 $stored = $search->offers()->create([
                     'provider' => $this->provider->name(),
                     'provider_reference' => $offer->providerReference,
+                    'provider_payload' => $rawOffer['provider_payload'] ?? null,
                     'channel' => $channel,
                     'currency' => $offer->currency,
                     'provider_total_minor' => $price['provider_total_minor'],

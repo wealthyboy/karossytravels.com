@@ -38,6 +38,9 @@ final class AirOrderService
     /** @param array<int, array<string, mixed>> $travellers @param array<string, mixed> $contact */
     public function create(TravelOffer $offer, Customer $customer, array $travellers, ?string $agencyNumber = null, Collection|array $addons = [], array $manualMarkup = [], bool $sendConfirmation = true, array $contact = [], ?int $ownerUserId = null): Order
     {
+        if ($offer->provider === 'amadeus_sandbox') {
+            throw new RuntimeException('Sandbox offers cannot enter paid checkout. Use the isolated Amadeus test booking flow.');
+        }
         $offer->loadMissing('flightSearch');
         if (! $offer->last_validated_at || $offer->last_validated_at->lt(now()->subMinutes(15))) {
             throw new BookingCreationException(

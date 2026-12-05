@@ -29,6 +29,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->singleton(\App\Travel\Amadeus\SandboxClient::class, fn () => new \App\Travel\Amadeus\SandboxClient((array) config('amadeus')));
         $this->app->singleton(TravelApiClient::class, fn (): TravelApiClient => new TravelApiClient(
             (array) config('services.travel.travel_api')
         ));
@@ -51,12 +52,13 @@ class AppServiceProvider extends ServiceProvider
             // Synthetic inventory exists only for local UI development. Failing
             // loudly in production is safer than presenting fabricated schedules
             // or prices to a customer when deployment configuration is incomplete.
-            if ($this->app->environment('production') && $provider === 'fake') {
+            if ($this->app->environment('production') && in_array($provider, ['fake', 'amadeus_sandbox'], true)) {
                 throw new \LogicException('The fake travel provider cannot be used in production.');
             }
 
             return match ($provider) {
                 'fake' => new FakeFlightProvider,
+                'amadeus_sandbox' => $this->app->make(\App\Travel\Providers\AmadeusSandboxFlightProvider::class),
                 'travel_api' => $this->app->make(TravelApiFlightProvider::class),
                 default => throw new \InvalidArgumentException('Unsupported travel integration configured.'),
             };

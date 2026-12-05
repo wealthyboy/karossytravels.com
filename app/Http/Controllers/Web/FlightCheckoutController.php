@@ -143,6 +143,10 @@ final class FlightCheckoutController extends Controller
             return $this->createHoldBooking($request, $offer, $checkout, $validated, $revalidation, $orders, $customerResolver, $rates, $travelLogger);
         }
 
+        if ($offer->provider === 'amadeus_sandbox') {
+            return $this->failure($request, 'This is a sandbox flight. Online payment is unavailable; use Book on hold to save a test request.', route('checkout.travellers', $offer), 422, 'SANDBOX_PAYMENT_DISABLED');
+        }
+
         $unresolvedPayment = CheckoutPaymentAttempt::query()
             ->where('travel_offer_id', $offer->id)
             ->where('session_fingerprint', $this->sessionFingerprint($request, $offer))
@@ -615,6 +619,16 @@ final class FlightCheckoutController extends Controller
 
     private function createHoldBooking(Request $request, TravelOffer $offer, array $checkout, array $validated, FlightRevalidationService $revalidation, AirOrderService $orders, CheckoutCustomerResolver $customerResolver, ExchangeRateService $rates, TravelLogger $travelLogger): JsonResponse|RedirectResponse
     {
+        if ($offer->provider === 'amadeus_sandbox') {
+            abort_unless(BookingHoldSetting::current()->enabled, 422, 'Book on hold is unavailable.');
+            abort_if(! empty($validated['addons']), 422, 'Add-ons are not available for sandbox requests.');
+            $customer = $customerResolver->transientCustomer((array) data_get($checkout, 'travellers.0', []), $checkout['contact']);
+            $order = app(\App\Travel\LocalFlightHoldService::class)->create($offer, $customer, $checkout['travellers'], $checkout['contact'], $request->user()?->id);
+            $request->session()->put("completed_orders.{$order->id}", true);
+            $payload = ['message' => 'Request saved. No seat is reserved; fare and availability must be checked again before payment.', 'reference' => $order->reference, 'hold' => true, 'seat_reserved' => false, 'redirect' => route('checkout.complete', $order)];
+
+            return $request->expectsJson() ? response()->json($payload, 201) : redirect($payload['redirect']);
+        }
         $settings = BookingHoldSetting::current();
         $departureDate = $offer->flightSearch()->value('departure_date');
         if (! $settings->enabled) return $this->failure($request, 'Book on Hold is currently unavailable.', route('checkout.travellers', $offer), 422, 'HOLD_DISABLED');
