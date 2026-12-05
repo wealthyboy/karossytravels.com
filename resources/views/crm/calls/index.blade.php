@@ -11,7 +11,7 @@
     </div>
     <div class="crm-agent-controls">
         <form method="POST" action="{{ route('crm.calls.availability') }}">@csrf @method('PUT')<label class="visually-hidden" for="agent-status">Agent status</label><select id="agent-status" class="crm-agent-status" name="status" onchange="this.form.submit()">@foreach(['available' => 'Available', 'away' => 'Away', 'dnd' => 'Do not disturb', 'offline' => 'Offline'] as $value => $label)<option value="{{ $value }}" @selected($extension->status === $value)>{{ $label }}</option>@endforeach</select></form>
-        <button class="crm-button" type="button"><i class="bi bi-headset"></i>Open softphone</button>
+        <button class="crm-button" type="button" data-softphone-open><i class="bi bi-headset"></i><span>Open softphone</span></button>
     </div>
 </div>
 
@@ -37,10 +37,10 @@
     </article>
 
     <div class="crm-call-central">
-        <article class="crm-card crm-live-call-card">
-            <div class="crm-live-call-visual"><div class="crm-live-call-wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><span class="crm-live-call-ring"><i class="bi bi-telephone"></i></span></div>
-            <div class="crm-live-call-copy"><span class="crm-card-kicker">Live call</span><h2>Your line is ready</h2><p>Set your status to Available to receive calls from your assigned queues.</p><button type="button" class="crm-button crm-button-quiet"><i class="bi bi-headset"></i>Set up calling</button></div>
-        </article>
+        <article class="crm-card crm-live-call-card" data-softphone-panel data-call-state="ready">
+  <div class="crm-live-call-visual"><div class="crm-live-call-wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><span class="crm-live-call-ring"><i class="bi bi-headset"></i></span><span class="crm-live-call-presence"></span></div>
+  <div class="crm-live-call-copy"><div class="crm-live-call-title-row"><span class="crm-card-kicker">Call desk</span><span class="crm-softphone-status" data-softphone-status>Phone offline</span></div><h2 data-softphone-title>Your line is ready</h2><p data-softphone-description>Open your softphone to receive calls from your assigned queues.</p><div class="crm-live-call-caller" data-softphone-caller-wrap hidden><span class="crm-live-call-caller-icon"><i class="bi bi-person-fill"></i></span><span><small>Incoming caller</small><strong data-softphone-caller>Unknown caller</strong></span></div><div class="crm-live-call-actions" data-softphone-actions hidden><button type="button" class="crm-call-action crm-call-answer" data-softphone-answer><i class="bi bi-telephone-inbound-fill"></i><span>Answer call</span></button><button type="button" class="crm-call-action crm-call-decline" data-softphone-decline><i class="bi bi-telephone-x-fill"></i><span>Decline</span></button></div><button type="button" class="crm-button crm-button-quiet" data-softphone-open><i class="bi bi-headset"></i><span>Open softphone</span></button></div>
+</article>
         <article class="crm-card crm-queue-card">
             <div class="crm-card-heading"><div><span class="crm-card-kicker">Queues</span><h2>Live queue activity</h2></div><button type="button" class="crm-text-button">Manage queues <i class="bi bi-arrow-up-right"></i></button></div>
             <div class="crm-queue-list">
@@ -68,6 +68,11 @@
 @endsection
 
 @push('scripts')
+@if(auth()->user()?->email === 'jacob.atam@gmail.com')
+@php($karossySoftphoneConfig = ['username' => env('KAROSSY_TEST_SIP_USER'), 'password' => env('KAROSSY_TEST_SIP_PASSWORD'), 'server' => 'wss://crm.karossytravels.online/ws', 'domain' => 'crm.karossytravels.online'])
+<script id="karossy-softphone-config" type="application/json">{!! json_encode($karossySoftphoneConfig) !!}</script>
+<script type="module" src="{{ asset('js/karossy-softphone.js').'?v='.filemtime(public_path('js/karossy-softphone.js')) }}"></script><script src="{{ asset('js/karossy-incoming-call-ui.js').'?v='.filemtime(public_path('js/karossy-incoming-call-ui.js')) }}"></script>
+@endif
 <script>
 document.querySelectorAll('[data-call-dial-pad]').forEach(pad => {
     const input = document.querySelector('[data-call-number]');
