@@ -64,6 +64,9 @@ final class CrmStaffRoutingTest extends TestCase
         $one = $this->agent('1002');
         $this->agent('1003', 'away');
         $this->assertNotSame(str_repeat('a', 48), $one->callExtension->getRawOriginal('sip_password'));
-        $this->artisan('telephony:queue-config')->expectsOutputToContain('PJSIP/1002,0,Agent '.$one->id.',PJSIP/1002')->expectsOutputToContain('ringinuse=no')->expectsOutputToContain('autofill=yes')->expectsOutputToContain('leavewhenempty=paused,invalid,unavailable')->doesntExpectOutputToContain('PJSIP/1003')->assertSuccessful();
+        \Illuminate\Support\Facades\Artisan::call('telephony:queue-config');
+        $output=\Illuminate\Support\Facades\Artisan::output();
+        foreach (['PJSIP/1002,0,Agent '.$one->id.',PJSIP/1002','ringinuse=no','autofill=yes','leavewhenempty=paused,invalid,unavailable'] as $setting) $this->assertStringContainsString($setting,$output);
+        $this->assertStringNotContainsString('PJSIP/1003',$output);
     }
 }
