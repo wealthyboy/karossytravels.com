@@ -33,6 +33,12 @@
             ['label' => 'Analytics', 'icon' => 'bi-graph-up-arrow', 'module' => 'analytics'],
         ]],
         ['label' => 'People & System', 'icon' => 'bi-gear', 'items' => [
+            ...(auth()->user()?->hasPermission('team.manage') ? [
+                ['label' => 'Staff users', 'icon' => 'bi-people', 'route' => 'crm.users.index'],
+                ['label' => 'Roles', 'icon' => 'bi-shield', 'route' => 'crm.roles.index'],
+                ['label' => 'Permissions', 'icon' => 'bi-lock', 'route' => 'crm.permissions.index'],
+            ] : []),
+            ['label' => 'Tasks', 'icon' => 'bi-check2-square', 'route' => 'crm.tasks.index'],
             ['label' => 'HR', 'icon' => 'bi-person-workspace', 'module' => 'hr'],
             ['label' => 'Settings', 'icon' => 'bi-sliders', 'module' => 'settings'],
         ]],

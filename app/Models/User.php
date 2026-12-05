@@ -14,6 +14,10 @@ use Illuminate\Auth\Passwords\CanResetPassword;
 
 class User extends Authenticatable implements CanResetPasswordContract
 {
+    public function callExtension(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(CallCenterExtension::class);
+    }
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable, CanResetPassword;
 

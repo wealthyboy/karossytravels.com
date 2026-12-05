@@ -151,6 +151,15 @@ Route::middleware('guest')->group(function (): void {
 Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->middleware('auth')->name('logout');
 
 $registerCrmRoutes = function (bool $includeDashboard = true): void {
+    Route::resource('users', UserController::class)->only(['index', 'create', 'store'])->middleware('permission:team.manage');
+    Route::delete('/roles/bulk', [RoleController::class, 'bulkDestroy'])->middleware('permission:team.manage')->name('roles.bulk-destroy');
+    Route::delete('/permissions/bulk', [PermissionController::class, 'bulkDestroy'])->middleware('permission:team.manage')->name('permissions.bulk-destroy');
+    Route::resource('roles', RoleController::class)->except('show')->middleware('permission:team.manage');
+    Route::resource('permissions', PermissionController::class)->except('show')->middleware('permission:team.manage');
+    Route::get('/tasks', [\App\Http\Controllers\Crm\TaskController::class, 'index'])->middleware('permission:dashboard.view')->name('tasks.index');
+    Route::post('/tasks', [\App\Http\Controllers\Crm\TaskController::class, 'store'])->middleware('permission:customers.manage')->name('tasks.store');
+    Route::put('/tasks/{task}', [\App\Http\Controllers\Crm\TaskController::class, 'update'])->middleware('permission:dashboard.view')->name('tasks.update');
+
     if ($includeDashboard) {
         Route::get('/', CrmDashboardController::class)->middleware('permission:dashboard.view')->name('dashboard');
     }

@@ -68,7 +68,7 @@ final class CallCenterController extends Controller
     {
         return CallCenterExtension::firstOrCreate(
             ['user_id' => $request->user()->id],
-            ['extension' => 'K'.str_pad((string) $request->user()->id, 4, '0', STR_PAD_LEFT), 'status' => 'available'],
+            ['extension' => 'K'.str_pad((string) $request->user()->id, 4, '0', STR_PAD_LEFT), 'status' => 'offline'],
         );
     }
 

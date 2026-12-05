@@ -123,7 +123,12 @@ class MonitorAsteriskEvents extends Command
         }
         if (!$call || $call->ended_at) return;
         if ($type === 'BridgeEnter' && ($event['BridgeType'] ?? '') !== 'holding') {
-            $call->update(['status' => 'answered', 'answered_at' => $call->answered_at ?? CarbonImmutable::now()]);
+            $updates = ['status' => 'answered', 'answered_at' => $call->answered_at ?? CarbonImmutable::now()];
+            if (preg_match('~^PJSIP/([0-9]+)-~', $event['Channel'] ?? '', $match)) {
+                $extension = \App\Models\CallCenterExtension::where('extension', $match[1])->first();
+                if ($extension) $updates['agent_user_id'] = $extension->user_id;
+            }
+            $call->update($updates);
         }
         if ($type === 'Hangup' && $uniqueId === $rootId) {
             $endedAt = CarbonImmutable::now();
