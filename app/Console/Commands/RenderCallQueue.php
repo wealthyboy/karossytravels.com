@@ -13,13 +13,13 @@ final class RenderCallQueue extends Command
     public function handle(AvailableStaff $staff): int
     {
         $lines = ['; Generated from CRM availability', '[karossy-staff]', 'strategy=rrmemory', 'timeout=20', 'retry=2',
-            'wrapuptime=5', 'ringinuse=no', 'autofill=yes', 'joinempty=no', 'leavewhenempty=yes',
+            'wrapuptime=5', 'ringinuse=no', 'autofill=yes', 'joinempty=paused,invalid,unavailable', 'leavewhenempty=paused,invalid,unavailable',
             'musicclass=default', 'announce-position=no', 'announce-holdtime=no',
             'periodic-announce=custom/karossy-holding', 'periodic-announce-frequency=60'];
         foreach ($staff->query()->with('callExtension')->orderBy('id')->get() as $user) {
             $extension = $user->callExtension;
             if ($extension->sip_password && preg_match('/^[0-9]{4,6}$/D', $extension->extension)) {
-                $lines[] = 'member => PJSIP/'.$extension->extension.',0,Agent '.$user->id;
+                $lines[] = 'member => PJSIP/'.$extension->extension.',0,Agent '.$user->id.',PJSIP/'.$extension->extension;
             }
         }
         $this->output->write(implode("\n", $lines)."\n");
