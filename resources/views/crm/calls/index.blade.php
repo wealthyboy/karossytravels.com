@@ -69,7 +69,7 @@
 
 @push('scripts')
 @if(auth()->user()?->status === 'active' && ($extension->sip_password || auth()->user()?->isOwner()))
-@php($karossySoftphoneConfig = ['username' => $extension->sip_password ? $extension->extension : env('KAROSSY_TEST_SIP_USER'), 'password' => $extension->sip_password ?: env('KAROSSY_TEST_SIP_PASSWORD'), 'server' => 'wss://crm.karossytravels.online/ws', 'domain' => 'crm.karossytravels.online'])
+@php($karossySoftphoneConfig = ['username' => $extension->sip_password ? $extension->extension : config('telephony.owner_username'), 'password' => $extension->sip_password ?: config('telephony.owner_password'), 'server' => 'wss://crm.karossytravels.online/ws', 'domain' => 'crm.karossytravels.online'])
 <script id="karossy-softphone-config" type="application/json">{!! json_encode($karossySoftphoneConfig, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
 <script type="module" src="{{ asset('js/karossy-softphone.js').'?v='.filemtime(public_path('js/karossy-softphone.js')) }}"></script><script src="{{ asset('js/karossy-incoming-call-ui.js').'?v='.filemtime(public_path('js/karossy-incoming-call-ui.js')) }}"></script>
 @endif
