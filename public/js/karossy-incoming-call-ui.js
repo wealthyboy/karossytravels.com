@@ -14,8 +14,9 @@
     const ringing = label === 'incoming call';
     const active = label === 'call connected';
     panel.dataset.callState = ringing ? 'ringing' : (active ? 'active' : 'ready');
-    if (title) title.textContent = ringing ? 'Incoming call' : (active ? 'Call in progress' : 'Your line is ready');
-    if (description) description.textContent = ringing ? 'A caller is waiting. Answer or decline the call below.' : (active ? 'You are connected to the caller.' : 'Open your softphone to receive calls from your assigned queues.');
+    const ready = label === 'phone ready';
+    if (title) title.textContent = ringing ? 'Incoming call' : (active ? 'Call in progress' : (ready ? 'Your line is ready' : 'Connecting your phone'));
+    if (description) description.textContent = ringing ? 'A caller is waiting. Answer or decline the call below.' : (active ? 'You are connected to the caller.' : (ready ? 'Set Available and keep this Calls page open to receive calls.' : 'Your phone connects automatically. If it stays offline, check your connection and reload this page.'));
     if (caller) caller.hidden = !ringing && !active;
     if (actions) actions.hidden = !ringing && !active;
     if (answer) answer.hidden = !ringing;

@@ -11,7 +11,7 @@
     </div>
     <div class="crm-agent-controls">
         <form method="POST" action="{{ route('crm.calls.availability') }}">@csrf @method('PUT')<label class="visually-hidden" for="agent-status">Agent status</label><select id="agent-status" class="crm-agent-status" name="status" onchange="this.form.submit()">@foreach(['available' => 'Available', 'away' => 'Away', 'dnd' => 'Do not disturb', 'offline' => 'Offline'] as $value => $label)<option value="{{ $value }}" @selected($extension->status === $value)>{{ $label }}</option>@endforeach</select></form>
-        <button class="crm-button" type="button" data-softphone-open><i class="bi bi-headset"></i><span>Open softphone</span></button>
+
     </div>
 </div>
 
@@ -33,13 +33,13 @@
             @endforeach
         </div>
         <button class="crm-dial-call" type="button" data-call-start><i class="bi bi-telephone-fill"></i><span>Call</span></button>
-        <p class="crm-dial-hint"><i class="bi bi-shield-check"></i> Calls will connect when your Karossy call service is enabled.</p>
+        <p class="crm-dial-hint"><i class="bi bi-shield-check"></i> Keep this page open and set Available to receive calls.</p>
     </article>
 
     <div class="crm-call-central">
         <article class="crm-card crm-live-call-card" data-softphone-panel data-call-state="ready">
   <div class="crm-live-call-visual"><div class="crm-live-call-wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><span class="crm-live-call-ring"><i class="bi bi-headset"></i></span><span class="crm-live-call-presence"></span></div>
-  <div class="crm-live-call-copy"><div class="crm-live-call-title-row"><span class="crm-card-kicker">Call desk</span><span class="crm-softphone-status" data-softphone-status>Phone offline</span></div><h2 data-softphone-title>Your line is ready</h2><p data-softphone-description>Open your softphone to receive calls from your assigned queues.</p><div class="crm-live-call-caller" data-softphone-caller-wrap hidden><span class="crm-live-call-caller-icon"><i class="bi bi-person-fill"></i></span><span><small>Incoming caller</small><strong data-softphone-caller>Unknown caller</strong></span></div><div class="crm-live-call-actions" data-softphone-actions hidden><button type="button" class="crm-call-action crm-call-answer" data-softphone-answer><i class="bi bi-telephone-inbound-fill"></i><span>Answer call</span></button><button type="button" class="crm-call-action crm-call-decline" data-softphone-decline><i class="bi bi-telephone-x-fill"></i><span>Decline</span></button></div><button type="button" class="crm-button crm-button-quiet" data-softphone-open><i class="bi bi-headset"></i><span>Open softphone</span></button></div>
+  <div class="crm-live-call-copy"><div class="crm-live-call-title-row"><span class="crm-card-kicker">Call desk</span><span class="crm-softphone-status" data-softphone-status>Connecting phone…</span></div><h2 data-softphone-title>Connecting your phone</h2><p data-softphone-description>Your phone connects automatically. Keep this Calls page open to receive calls.</p><div class="crm-live-call-caller" data-softphone-caller-wrap hidden><span class="crm-live-call-caller-icon"><i class="bi bi-person-fill"></i></span><span><small>Incoming caller</small><strong data-softphone-caller>Unknown caller</strong></span></div><div class="crm-live-call-actions" data-softphone-actions hidden><button type="button" class="crm-call-action crm-call-answer" data-softphone-answer><i class="bi bi-telephone-inbound-fill"></i><span>Answer call</span></button><button type="button" class="crm-call-action crm-call-decline" data-softphone-decline><i class="bi bi-telephone-x-fill"></i><span>Decline</span></button></div></div>
 </article>
         <article class="crm-card crm-queue-card">
             <div class="crm-card-heading"><div><span class="crm-card-kicker">Queues</span><h2>Live queue activity</h2></div><button type="button" class="crm-text-button">Manage queues <i class="bi bi-arrow-up-right"></i></button></div>
@@ -55,7 +55,7 @@
         <div class="crm-card-heading"><div><span class="crm-card-kicker">Your shift</span><h2>Agent workspace</h2></div><span class="crm-agent-live"><i></i>Online</span></div>
         <div class="crm-agent-profile"><div class="crm-agent-avatar">{{ strtoupper(substr(auth()->user()?->name ?? 'A', 0, 1)) }}</div><div><strong>{{ auth()->user()?->name ?? 'Agent' }}</strong><small>Extension {{ $extension->extension }}</small></div></div>
         <div class="crm-agent-options"><button class="is-selected" type="button"><i class="bi bi-check-circle-fill"></i>{{ ucfirst(str_replace('dnd', 'do not disturb', $extension->status)) }}</button></div>
-        <div class="crm-agent-note"><i class="bi bi-info-circle"></i><p>Your extension and availability are saved. Calls will connect after Karossy’s telephony service is enabled.</p></div>
+        <div class="crm-agent-note"><i class="bi bi-info-circle"></i><p>Set Available and keep this Calls page open. Phone ready confirms your line is connected.</p></div>
     </article>
 </section>
 

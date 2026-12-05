@@ -4,13 +4,18 @@ import * as SIP from 'https://cdn.jsdelivr.net/npm/sip.js@0.21.2/lib/index.js';
   if (!configNode) return;
   const config = JSON.parse(configNode.textContent || '{}');
   const statusNodes = document.querySelectorAll('[data-softphone-status]');
-  const openButtons = document.querySelectorAll('[data-softphone-open]');
   const dialButton = document.querySelector('[data-call-start]');
   const numberInput = document.querySelector('[data-call-number]');
   let userAgent;
   let registerer;
   let session;
   let connected = false;
+  let connecting = false;
+  let retryTimer;
+  const retryPhone = () => {
+    clearTimeout(retryTimer);
+    retryTimer = setTimeout(() => { if (!connected && !session) startPhone(); }, 15000);
+  };
   let remoteAudio;
 
   const setStatus = (label, tone) => {
@@ -66,12 +71,15 @@ import * as SIP from 'https://cdn.jsdelivr.net/npm/sip.js@0.21.2/lib/index.js';
 
   const startPhone = async () => {
     if (connected) return true;
+    if (connecting) return false;
     if (!SIP || !config.username || !config.password || !config.server) {
       setStatus('Phone setup unavailable', 'error');
       return false;
     }
+    connecting = true;
     try {
-      setStatus('Connecting phone&', 'loading');
+      if (userAgent) await userAgent.stop().catch(() => {});
+      setStatus('Connecting phone…', 'loading');
       const uri = SIP.UserAgent.makeURI('sip:' + config.username + '@' + config.domain);
       userAgent = new SIP.UserAgent({
         uri,
@@ -79,6 +87,7 @@ import * as SIP from 'https://cdn.jsdelivr.net/npm/sip.js@0.21.2/lib/index.js';
         authorizationPassword: config.password,
         transportOptions: { server: config.server },
         delegate: {
+          onDisconnect: () => { connected = false; if (!session) setStatus('Phone reconnecting…', 'loading'); retryPhone(); },
           onInvite: (invitation) => { if (session) { invitation.reject({ statusCode: 486 }).catch(() => {}); return; }
             session = invitation;
             watchSession(invitation, true);
@@ -87,19 +96,37 @@ import * as SIP from 'https://cdn.jsdelivr.net/npm/sip.js@0.21.2/lib/index.js';
       });
       registerer = new SIP.Registerer(userAgent);
       await userAgent.start();
-      await registerer.register();
-      connected = true;
-      setStatus('Phone ready', 'ready');
-      openButtons.forEach((button) => {
-        const text = button.querySelector('span');
-        if (text) text.textContent = 'Phone ready';
+      await new Promise((resolve, reject) => {
+        const timeout = setTimeout(() => reject(new Error('Phone registration timed out')), 12000);
+        const changed = (state) => {
+          if (state === SIP.RegistererState.Registered) {
+            clearTimeout(timeout);
+            registerer.stateChange.removeListener(changed);
+            resolve();
+          }
+        };
+        registerer.stateChange.addListener(changed);
+        registerer.register().catch((error) => { clearTimeout(timeout); registerer.stateChange.removeListener(changed); reject(error); });
       });
+      connected = true;
+      clearTimeout(retryTimer);
+      registerer.stateChange.addListener((state) => {
+        if (state === SIP.RegistererState.Unregistered || state === SIP.RegistererState.Terminated) {
+          connected = false;
+          if (!session) setStatus('Phone reconnecting…', 'loading');
+          retryPhone();
+        }
+      });
+      setStatus('Phone ready', 'ready');
       return true;
     } catch (error) {
       console.error('Karossy softphone connection failed', error);
       setStatus('Phone connection failed', 'error');
       connected = false;
+      retryPhone();
       return false;
+    } finally {
+      connecting = false;
     }
   };
 
@@ -155,6 +182,7 @@ import * as SIP from 'https://cdn.jsdelivr.net/npm/sip.js@0.21.2/lib/index.js';
       else if (session instanceof SIP.Inviter) await session.cancel();
     } catch (error) { setStatus('Could not end call; please retry', 'error'); }
   });
-  openButtons.forEach((button) => button.addEventListener('click', startPhone));
+  window.addEventListener('online', () => { if (!connected) startPhone(); });
+  startPhone();
   dialButton && dialButton.addEventListener('click', call);
 })();
