@@ -22,6 +22,22 @@ final class CrmStaffRoutingTest extends TestCase
         return $user;
     }
 
+    public function test_phone_is_available_across_crm_pages_without_exposing_another_agents_credentials(): void
+    {
+        $agent = $this->agent('1002');
+        $agent->roles->first()->permissions()->syncWithoutDetaching(Permission::firstOrCreate(['name' => 'customers.view'], ['label' => 'View customers'])->id);
+        $other = $this->agent('1003');
+        $other->callExtension->update(['sip_password' => 'other-agents-private-password']);
+        foreach (['/crm', '/crm/customers', '/crm/calls'] as $url) {
+            $this->actingAs($agent)->get($url)->assertOk()
+                ->assertSee('karossy-call-workspace.js', false)
+                ->assertSee('data-global-answer', false)
+                ->assertSee('data-global-end', false)
+                ->assertSee('"username":"1002"', false)
+                ->assertDontSee('other-agents-private-password', false);
+        }
+    }
+
     public function test_tasks_choose_available_staff_with_least_work_and_record_handler(): void
     {
         $busy = $this->agent('1002');

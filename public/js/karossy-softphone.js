@@ -1,11 +1,20 @@
 import * as SIP from 'https://cdn.jsdelivr.net/npm/sip.js@0.21.2/lib/index.js';
 (() => {
+  if (window.top !== window.self) return;
   const configNode = document.getElementById('karossy-softphone-config');
   if (!configNode) return;
   const config = JSON.parse(configNode.textContent || '{}');
-  const statusNodes = document.querySelectorAll('[data-softphone-status]');
-  const dialButton = document.querySelector('[data-call-start]');
-  const numberInput = document.querySelector('[data-call-number]');
+  const pageDocument = () => window.karossyWorkspaceFrame?.contentDocument || document;
+  let currentLabel = 'Connecting phone…';
+  const toast = document.querySelector('[data-phone-toast]');
+  const updateToast = () => {
+    if (!toast) return;
+    const ringing = currentLabel === 'Incoming call';
+    toast.hidden = !session;
+    toast.querySelector('[data-phone-heading]').textContent = ringing ? 'Incoming call' : 'Call in progress';
+    toast.querySelector('[data-global-answer]').hidden = !ringing;
+    toast.querySelector('[data-global-end]').textContent = ringing ? 'Decline' : 'End call';
+  };
   let userAgent;
   let registerer;
   let session;
@@ -19,18 +28,35 @@ import * as SIP from 'https://cdn.jsdelivr.net/npm/sip.js@0.21.2/lib/index.js';
   let remoteAudio;
 
   const setStatus = (label, tone) => {
-    statusNodes.forEach((node) => {
+    currentLabel = label;
+    updateToast();
+    const doc = pageDocument();
+    const ringing = label === 'Incoming call';
+    const active = !!session && !ringing;
+    const panel = doc.querySelector('[data-softphone-panel]');
+    if (panel) {
+      panel.dataset.callState = ringing ? 'ringing' : (active ? 'active' : 'ready');
+      doc.querySelector('[data-softphone-title]').textContent = ringing ? 'Incoming call' : (active ? 'Call in progress' : (connected ? 'Your line is ready' : label));
+      doc.querySelector('[data-softphone-description]').textContent = session ? 'Use the call controls here or in the top-right popup. You can keep working on other CRM pages.' : 'Set Available to receive calls on any CRM page.';
+      doc.querySelector('[data-softphone-caller-wrap]').hidden = !session;
+      doc.querySelector('[data-softphone-caller]').textContent = toast?.querySelector('[data-phone-caller]').textContent || 'Unknown caller';
+      doc.querySelector('[data-softphone-actions]').hidden = !session;
+      doc.querySelector('[data-softphone-answer]').hidden = !ringing;
+      doc.querySelector('[data-softphone-decline]').textContent = ringing ? 'Decline' : 'End call';
+    }
+    [...document.querySelectorAll('[data-softphone-status]'), ...pageDocument().querySelectorAll('[data-softphone-status]')].forEach((node) => {
       node.textContent = label;
       node.dataset.tone = tone || 'neutral';
     });
   };
 
   const setButton = (label, icon) => {
-    if (!dialButton) return;
-    dialButton.innerHTML = '<i class="bi ' + icon + '"></i><span>' + label + '</span>';
+    const button = pageDocument().querySelector('[data-call-start]');
+    if (!button) return;
+    button.innerHTML = '<i class="bi ' + icon + '"></i><span>' + label + '</span>';
   };
 
-  const normalizedNumber = () => (numberInput ? numberInput.value.trim().replace(/[^0-9+*#]/g, '') : '');
+  const normalizedNumber = () => (pageDocument().querySelector('[data-call-number]')?.value || '').trim().replace(/[^0-9+*#]/g, '');
 
   const releaseSession = () => {
     session = undefined;
@@ -90,6 +116,8 @@ import * as SIP from 'https://cdn.jsdelivr.net/npm/sip.js@0.21.2/lib/index.js';
           onDisconnect: () => { connected = false; if (!session) setStatus('Phone reconnecting…', 'loading'); retryPhone(); },
           onInvite: (invitation) => { if (session) { invitation.reject({ statusCode: 486 }).catch(() => {}); return; }
             session = invitation;
+            const identity = invitation.remoteIdentity;
+            if (toast) toast.querySelector('[data-phone-caller]').textContent = identity?.displayName || identity?.uri?.user || 'Unknown caller';
             watchSession(invitation, true);
           }
         }
@@ -147,12 +175,12 @@ import * as SIP from 'https://cdn.jsdelivr.net/npm/sip.js@0.21.2/lib/index.js';
   };
 
   const call = async () => {
-    if (session) return answerOrEnd();
+    if (session) return currentLabel === 'Incoming call' ? answerOrEnd() : endCall();
     if (!(await startPhone())) return;
     const number = normalizedNumber();
     if (!number) {
       setStatus('Enter a number to call', 'error');
-      numberInput && numberInput.focus();
+      pageDocument().querySelector('[data-call-number]')?.focus();
       return;
     }
     const target = SIP.UserAgent.makeURI('sip:' + number + '@' + config.domain);
@@ -162,8 +190,9 @@ import * as SIP from 'https://cdn.jsdelivr.net/npm/sip.js@0.21.2/lib/index.js';
     }
     try {
       session = new SIP.Inviter(userAgent, target, { sessionDescriptionHandlerOptions: { constraints: { audio: true, video: false } } });
+      if (toast) toast.querySelector('[data-phone-caller]').textContent = number;
       watchSession(session, false);
-      setStatus('Calling ' + number + '&', 'loading');
+      setStatus('Calling ' + number + '…', 'loading');
       setButton('End call', 'bi-telephone-x-fill');
       await session.invite();
     } catch (error) {
@@ -173,16 +202,27 @@ import * as SIP from 'https://cdn.jsdelivr.net/npm/sip.js@0.21.2/lib/index.js';
     }
   };
 
-  const declineButton = document.querySelector('[data-softphone-decline]');
-  declineButton?.addEventListener('click', async () => {
+  const endCall = async () => {
     if (!session) return;
     try {
       if (session.state === SIP.SessionState.Established) await session.bye();
       else if (session instanceof SIP.Invitation) await session.reject({ statusCode: 486 });
       else if (session instanceof SIP.Inviter) await session.cancel();
     } catch (error) { setStatus('Could not end call; please retry', 'error'); }
-  });
+  };
+  document.querySelector('[data-global-answer]')?.addEventListener('click', answerOrEnd);
+  document.querySelector('[data-global-end]')?.addEventListener('click', endCall);
+  const bindPage = () => {
+    const doc = pageDocument();
+    doc.querySelector('[data-call-start]')?.addEventListener('click', call);
+    doc.querySelector('[data-softphone-answer]')?.addEventListener('click', answerOrEnd);
+    doc.querySelector('[data-softphone-decline]')?.addEventListener('click', endCall);
+    setStatus(currentLabel);
+    setButton(session ? (currentLabel === 'Incoming call' ? 'Answer call' : 'End call') : 'Call', session ? 'bi-telephone-inbound-fill' : 'bi-telephone-fill');
+  };
+  window.addEventListener('karossy:workspace-loaded', bindPage);
+  window.addEventListener('beforeunload', (event) => { if (session) { event.preventDefault(); event.returnValue = ''; } });
   window.addEventListener('online', () => { if (!connected) startPhone(); });
   startPhone();
-  dialButton && dialButton.addEventListener('click', call);
+  if (!window.karossyWorkspaceFrame) bindPage();
 })();

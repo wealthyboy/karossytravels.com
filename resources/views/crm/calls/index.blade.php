@@ -39,7 +39,7 @@
     <div class="crm-call-central">
         <article class="crm-card crm-live-call-card" data-softphone-panel data-call-state="ready">
   <div class="crm-live-call-visual"><div class="crm-live-call-wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><span class="crm-live-call-ring"><i class="bi bi-headset"></i></span><span class="crm-live-call-presence"></span></div>
-  <div class="crm-live-call-copy"><div class="crm-live-call-title-row"><span class="crm-card-kicker">Call desk</span><span class="crm-softphone-status" data-softphone-status>Connecting phone…</span></div><h2 data-softphone-title>Connecting your phone</h2><p data-softphone-description>Your phone connects automatically. Keep this Calls page open to receive calls.</p><div class="crm-live-call-caller" data-softphone-caller-wrap hidden><span class="crm-live-call-caller-icon"><i class="bi bi-person-fill"></i></span><span><small>Incoming caller</small><strong data-softphone-caller>Unknown caller</strong></span></div><div class="crm-live-call-actions" data-softphone-actions hidden><button type="button" class="crm-call-action crm-call-answer" data-softphone-answer><i class="bi bi-telephone-inbound-fill"></i><span>Answer call</span></button><button type="button" class="crm-call-action crm-call-decline" data-softphone-decline><i class="bi bi-telephone-x-fill"></i><span>Decline</span></button></div></div>
+  <div class="crm-live-call-copy"><div class="crm-live-call-title-row"><span class="crm-card-kicker">Call desk</span><span class="crm-softphone-status" data-softphone-status>Connecting phone…</span></div><h2 data-softphone-title>Connecting your phone</h2><p data-softphone-description>Your phone connects automatically. You can receive calls on any CRM page.</p><div class="crm-live-call-caller" data-softphone-caller-wrap hidden><span class="crm-live-call-caller-icon"><i class="bi bi-person-fill"></i></span><span><small>Incoming caller</small><strong data-softphone-caller>Unknown caller</strong></span></div><div class="crm-live-call-actions" data-softphone-actions hidden><button type="button" class="crm-call-action crm-call-answer" data-softphone-answer><i class="bi bi-telephone-inbound-fill"></i><span>Answer call</span></button><button type="button" class="crm-call-action crm-call-decline" data-softphone-decline><i class="bi bi-telephone-x-fill"></i><span>Decline</span></button></div></div>
 </article>
         <article class="crm-card crm-queue-card">
             <div class="crm-card-heading"><div><span class="crm-card-kicker">Queues</span><h2>Live queue activity</h2></div><button type="button" class="crm-text-button">Manage queues <i class="bi bi-arrow-up-right"></i></button></div>
@@ -68,11 +68,6 @@
 @endsection
 
 @push('scripts')
-@if(auth()->user()?->status === 'active' && ($extension->sip_password || auth()->user()?->isOwner()))
-@php($karossySoftphoneConfig = ['username' => $extension->sip_password ? $extension->extension : config('telephony.owner_username'), 'password' => $extension->sip_password ?: config('telephony.owner_password'), 'server' => 'wss://crm.karossytravels.online/ws', 'domain' => 'crm.karossytravels.online'])
-<script id="karossy-softphone-config" type="application/json">{!! json_encode($karossySoftphoneConfig, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
-<script type="module" src="{{ asset('js/karossy-softphone.js').'?v='.filemtime(public_path('js/karossy-softphone.js')) }}"></script><script src="{{ asset('js/karossy-incoming-call-ui.js').'?v='.filemtime(public_path('js/karossy-incoming-call-ui.js')) }}"></script>
-@endif
 <script>
 document.querySelectorAll('[data-call-dial-pad]').forEach(pad => {
     const input = document.querySelector('[data-call-number]');
