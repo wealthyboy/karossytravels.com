@@ -1,1 +1,51 @@
 .crm-booking-launch-card .crm-button{display:inline-flex;margin-top:15px}.crm-travel-search-card{padding:23px}.crm-travel-search-card .flight-search-shell{max-width:none}.crm-travel-search-card .flight-trip-tabs{margin-bottom:14px}.crm-travel-note{display:flex;gap:12px;align-items:flex-start;margin-top:16px;background:#f7faff}.crm-travel-note>i{font-size:20px;color:#176ffa}.crm-travel-note strong{display:block;color:var(--crm-ink)}.crm-travel-note p{margin:4px 0 0;color:var(--crm-muted);line-height:1.5}.crm-travel-results{margin-top:20px}.crm-travel-results-heading{display:flex;justify-content:space-between;align-items:end;margin:0 0 11px}.crm-travel-results-heading h2{font-size:18px;margin:2px 0 0;color:var(--crm-ink)}.crm-travel-results-heading>span{font-size:13px;color:var(--crm-muted)}.crm-hotel-result-list{display:grid;gap:11px}.crm-hotel-result{display:grid;grid-template-columns:46px minmax(0,1fr) auto;gap:14px;align-items:center;padding:17px}.crm-hotel-result-icon{width:46px;height:46px;display:grid;place-items:center;background:#e8f0ff;color:#176ffa;border-radius:10px;font-size:20px}.crm-hotel-result-copy>div{display:flex;gap:8px;align-items:center}.crm-hotel-result-copy h3{font-size:15px;margin:0;color:var(--crm-ink)}.crm-hotel-result-copy>div span{font-size:13px;color:#a46d04}.crm-hotel-result-copy p{margin:5px 0;color:#68768b;font-size:13px}.crm-hotel-result-copy small{color:#8390a5}.crm-hotel-result-price{display:grid;text-align:right;gap:2px}.crm-hotel-result-price small,.crm-hotel-result-price span{font-size:13px;color:var(--crm-muted)}.crm-hotel-result-price strong{font-size:15px;color:var(--crm-ink)}.crm-hotel-result-price .crm-pending-action{color:#176ffa;font-weight:700;margin-top:5px}.crm-empty-state{display:grid;justify-items:center;gap:6px;padding:31px;color:var(--crm-muted)}.crm-empty-state i{font-size:24px;color:#93a0b5}.crm-empty-state strong{color:var(--crm-ink)}@media(max-width:760px){.crm-hotel-result{grid-template-columns:42px minmax(0,1fr)}.crm-hotel-result-price{grid-column:2;text-align:left}.crm-travel-results-heading{align-items:start;gap:7px;flex-direction:column}}
+
+/* Shared CRM action style, including the reused public flight-search form. */
+.crm-body .crm-button,
+.crm-body .crm-travel-search-card .btn-karossy {
+    --bs-btn-bg: var(--crm-blue);
+    --bs-btn-border-color: var(--crm-blue);
+    --bs-btn-color: #fff;
+    --bs-btn-hover-bg: #135fd6;
+    --bs-btn-hover-border-color: #135fd6;
+    --bs-btn-hover-color: #fff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 40px;
+    padding: 10px 16px;
+    border: 1px solid var(--crm-blue);
+    border-radius: 8px;
+    background: var(--crm-blue);
+    color: #fff;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 18px;
+    text-decoration: none;
+    box-shadow: none;
+    transform: none;
+}
+.crm-body .crm-button:hover,
+.crm-body .crm-button:active,
+.crm-body .crm-travel-search-card .btn-karossy:hover,
+.crm-body .crm-travel-search-card .btn-karossy:active {
+    background: #135fd6;
+    border-color: #135fd6;
+    color: #fff;
+    box-shadow: none;
+    transform: none;
+}
+.crm-body .crm-button:focus-visible,
+.crm-body .crm-travel-search-card .btn-karossy:focus-visible {
+    outline: 3px solid #98bfff;
+    outline-offset: 2px;
+}
+.crm-body .crm-travel-search-card .flight-trip-tabs .btn-check:checked + label,
+.crm-body .crm-travel-search-card .flight-swap-button {
+    color: var(--crm-blue);
+}
+.crm-body .crm-travel-search-card .flight-trip-tabs .btn-check:checked + label::after {
+    background: var(--crm-blue);
+}
