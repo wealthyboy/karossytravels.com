@@ -4,7 +4,7 @@
 @section('content')
 <div class="crm-page-heading"><div><p class="crm-eyebrow">{{ now()->format('l, F j') }}</p><h1>Good morning, {{ explode(' ', auth()->user()?->name ?? 'Team')[0] }}.</h1><p>Your Karossy operations at a glance.</p></div><div class="crm-heading-actions"><a href="{{ route('crm.bookings.index') }}" class="crm-button crm-button-quiet"><i class="bi bi-calendar-plus"></i>View bookings</a><a href="{{ route('crm.workspace', 'sales') }}" class="crm-button"><i class="bi bi-plus-lg"></i>New deal</a></div></div>
 
-<section class="crm-progress-panel" aria-label="CRM setup progress"><div class="crm-progress-steps"><div class="is-complete"><span><i class="bi bi-check-lg"></i></span><strong>CRM access</strong><small>Your team workspace is ready</small></div><div class="is-complete"><span><i class="bi bi-check-lg"></i></span><strong>Customer desk</strong><small>Profiles, notes and tasks</small></div><div class="is-active"><span>3</span><strong>Bookings</strong><small>Connect live booking sources</small></div><div><span>4</span><strong>Call centre</strong><small>Bring in calls and outcomes</small></div></div></section>
+
 
 <section class="crm-stat-grid">
     <article class="crm-stat-card"><div class="crm-stat-icon indigo"><i class="bi bi-calendar2-week"></i></div><div><span>Today’s bookings</span><strong>{{ number_format($todayBookings) }}</strong><small><i class="bi bi-arrow-up-right"></i> Live booking activity</small></div></article>
@@ -18,5 +18,23 @@
     <article class="crm-card crm-attention-card"><div class="crm-card-heading"><div><span class="crm-card-kicker">Work queue</span><h2>Needs attention</h2></div><a href="{{ route('crm.workspace', 'activities') }}">See all</a></div><div class="crm-attention-list">@foreach($attention as $item)<a href="{{ $item['url'] }}"><span class="crm-attention-icon {{ $item['tone'] }}"><i class="bi {{ $item['icon'] }}"></i></span><span>{{ $item['label'] }}</span><strong>{{ number_format($item['value']) }}</strong><i class="bi bi-chevron-right"></i></a>@endforeach</div></article>
 </section>
 
-<section class="crm-card crm-table-card"><div class="crm-card-heading"><div><span class="crm-card-kicker">Bookings</span><h2>Recent booking activity</h2></div><a href="{{ route('crm.bookings.index') }}">All bookings <i class="bi bi-arrow-right"></i></a></div><div class="crm-table-wrap"><table class="crm-table"><thead><tr><th>Customer</th><th>Service</th><th>Reference</th><th>Status</th><th>Created</th></tr></thead><tbody>@forelse($recentBookings as $booking)<tr><td><div class="crm-customer"><span>{{ strtoupper(substr(data_get($booking, 'order.customerProfile.first_name', 'G'), 0, 1)) }}</span><div><strong>{{ data_get($booking, 'order.customerProfile.full_name') ?: 'Guest booking' }}</strong><small>{{ data_get($booking, 'order.customerProfile.email', 'No email') }}</small></div></div></td><td><span class="crm-service-chip"><i class="bi {{ match($booking->product_type) {'hotel' => 'bi-buildings', 'visa' => 'bi-passport', default => 'bi-airplane'} }}"></i>{{ ucfirst($booking->product_type) }}</span></td><td><strong>{{ $booking->provider_locator ?: data_get($booking, 'order.reference', '—') }}</strong></td><td><span class="crm-status {{ $booking->status }}">{{ ucfirst($booking->status) }}</span></td><td>{{ $booking->created_at?->diffForHumans() }}</td></tr>@empty<tr><td colspan="5" class="crm-empty-table">Your booking activity will appear here.</td></tr>@endforelse</tbody></table></div></section>
+<section class="crm-dashboard-activity" aria-labelledby="recent-activity-title">
+    <div class="crm-card-heading"><div><span class="crm-card-kicker">Workspace</span><h2 id="recent-activity-title">Recent activity</h2></div><span class="crm-activity-caption">Latest updates across your CRM</span></div>
+    <div class="crm-activity-grid">
+        @foreach($activityGroups as $group)
+        @if($group['allowed'])
+        <article class="crm-card crm-activity-group">
+            <div class="crm-card-heading"><h3><i class="bi {{ $group['icon'] }}"></i> {{ $group['title'] }}</h3><a href="{{ $group['url'] }}">View all <i class="bi bi-arrow-right"></i></a></div>
+            <ul class="crm-recent-items">
+                @forelse($group['items'] as $item)
+                <li><a href="{{ $item['url'] }}"><strong>{{ $item['title'] }}</strong><span>{{ $item['detail'] }}</span><div><small>{{ ucfirst(str_replace('_', ' ', $item['status'])) }}</small><time datetime="{{ $item['at']?->toIso8601String() }}" title="{{ $item['at']?->timezone(config('crm.timezone', 'Africa/Lagos'))->format('j M Y, H:i') }}">{{ $item['at']?->diffForHumans() }}</time></div></a></li>
+                @empty
+                <li class="crm-activity-empty">No {{ strtolower($group['title']) }} recorded yet.</li>
+                @endforelse
+            </ul>
+        </article>
+        @endif
+        @endforeach
+    </div>
+</section>
 @endsection

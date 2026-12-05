@@ -12,7 +12,7 @@ use Illuminate\Support\Collection;
 
 final class DashboardController extends Controller
 {
-    public function __invoke(): View
+    public function __invoke(\App\Services\Crm\DashboardActivity $activity): View
     {
         $today = today();
         $bookings = Booking::query();
@@ -37,7 +37,7 @@ final class DashboardController extends Controller
                 ['label' => 'New enquiries', 'value' => ServiceEnquiry::query()->whereIn('status', ['new', 'open', 'pending'])->count(), 'icon' => 'bi-chat-square-text', 'tone' => 'blue', 'url' => route('crm.workspace', 'activities')],
                 ['label' => 'Customers', 'value' => Customer::query()->count(), 'icon' => 'bi-people', 'tone' => 'mint', 'url' => route('crm.customers.index')],
             ],
-            'recentBookings' => Booking::query()->with('order.customerProfile')->latest()->limit(6)->get(),
+            'activityGroups' => $activity->forUser(auth()->user()),
             'revenueTrend' => collect(range(6, 0))->map(fn (int $daysAgo): array => [
                 'label' => ($date = now()->subDays($daysAgo))->format('D'),
                 'value' => (int) $revenueByDay->get($date->toDateString(), 0),

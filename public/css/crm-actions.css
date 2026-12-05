@@ -47,3 +47,24 @@
 .crm-body .crm-travel-search-card .flight-trip-tabs .btn-check:checked + label::after {
     background: var(--crm-blue);
 }
+
+/* Dashboard activity uses the same readable typography as the workspace. */
+.crm-dashboard-activity{margin-top:24px}
+.crm-dashboard-activity>.crm-card-heading{padding:0 0 14px}
+.crm-activity-caption{font-size:13px;color:var(--crm-muted)}
+.crm-activity-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.crm-activity-group{min-width:0;overflow:hidden}
+.crm-activity-group>.crm-card-heading{padding:18px 20px;border-bottom:1px solid var(--crm-line)}
+.crm-activity-group h3{display:flex;gap:8px;align-items:center;font-size:14px;margin:0;color:var(--crm-ink)}
+.crm-activity-group h3 i{color:var(--crm-blue)}
+.crm-recent-items{list-style:none;padding:0;margin:0}
+.crm-recent-items li+li{border-top:1px solid var(--crm-line)}
+.crm-recent-items a{display:block;padding:15px 20px;text-decoration:none;color:var(--crm-ink)}
+.crm-recent-items a:hover{background:#f7faff}
+.crm-recent-items strong{display:block;font-size:14px;overflow-wrap:anywhere}
+.crm-recent-items span{display:block;margin-top:3px;font-size:13px;color:var(--crm-muted);overflow-wrap:anywhere}
+.crm-recent-items a>div{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:8px;font-size:13px}
+.crm-recent-items small{font-size:13px;color:var(--crm-blue)}
+.crm-recent-items time{color:var(--crm-muted)}
+.crm-activity-empty{padding:25px 20px;color:var(--crm-muted);font-size:13px}
+@media(max-width:760px){.crm-activity-grid{grid-template-columns:1fr}.crm-activity-caption{display:none}}
