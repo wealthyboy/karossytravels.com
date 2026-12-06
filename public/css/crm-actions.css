@@ -4,8 +4,8 @@
     --bs-btn-bg: var(--crm-blue);
     --bs-btn-border-color: var(--crm-blue);
     --bs-btn-color: #fff;
-    --bs-btn-hover-bg: #135fd6;
-    --bs-btn-hover-border-color: #135fd6;
+    --bs-btn-hover-bg: #0e6089;
+    --bs-btn-hover-border-color: #0e6089;
     --bs-btn-hover-color: #fff;
     display: inline-flex;
     align-items: center;
@@ -29,15 +29,15 @@
 .crm-body .crm-button:active,
 .crm-body .crm-travel-search-card .btn-karossy:hover,
 .crm-body .crm-travel-search-card .btn-karossy:active {
-    background: #135fd6;
-    border-color: #135fd6;
+    background: #0e6089;
+    border-color: #0e6089;
     color: #fff;
     box-shadow: none;
     transform: none;
 }
 .crm-body .crm-button:focus-visible,
 .crm-body .crm-travel-search-card .btn-karossy:focus-visible {
-    outline: 3px solid #98bfff;
+    outline: 3px solid #8bc4df;
     outline-offset: 2px;
 }
 .crm-body .crm-travel-search-card .flight-trip-tabs .btn-check:checked + label,
@@ -68,3 +68,25 @@
 .crm-recent-items time{color:var(--crm-muted)}
 .crm-activity-empty{padding:25px 20px;color:var(--crm-muted);font-size:13px}
 @media(max-width:760px){.crm-activity-grid{grid-template-columns:1fr}.crm-activity-caption{display:none}}
+
+/* Karossy logo blue; keep the bird mark free of a coloured frame. */
+body.crm-body{--crm-blue:#1275a6;--crm-brand-hover:#0e6089;--crm-brand-soft:#eaf4f9}
+.crm-body .crm-brand img{background:transparent;padding:0;border:0;box-shadow:none;border-radius:0;object-fit:contain}
+.crm-body .crm-brand strong{color:#151238}
+.crm-body .crm-nav a.is-active,.crm-body .crm-nav a.is-active i,
+.crm-body .crm-nav a:hover,.crm-body .crm-nav-group-toggle:hover,
+.crm-body .crm-card-heading>a,.crm-body .crm-chart-legend>a,
+.crm-body .crm-text-button,.crm-body .crm-travel-note>i,
+.crm-body .crm-avatar,.crm-body .crm-call-metric-icon.blue,
+.crm-body .crm-hotel-result-icon,.crm-body .crm-pending-action,
+.crm-body .crm-live-call-caller-icon{color:var(--crm-blue)}
+.crm-body .crm-nav-group-items a.is-active,.crm-body .crm-nav a:hover,
+.crm-body .crm-nav-group-toggle:hover,.crm-body .crm-avatar,
+.crm-body .crm-call-metric-icon.blue,.crm-body .crm-hotel-result-icon,
+.crm-body .crm-live-call-caller-icon{background:var(--crm-brand-soft)}
+.crm-body .crm-call-answer,.crm-body .crm-live-call-ring,
+.crm-body .crm-phone-toast [data-global-answer],.crm-body .crm-phone-toast [data-global-hold],
+.crm-body .crm-bar,.crm-body .crm-chart-legend i{background:var(--crm-blue)}
+.crm-body .crm-call-answer{border-color:var(--crm-blue);color:#fff}
+.crm-body .crm-call-answer:hover{background:var(--crm-brand-hover)}
+.crm-body .crm-attention-icon.blue,.crm-body .crm-stat-icon.indigo{color:var(--crm-blue);background:var(--crm-brand-soft)}
