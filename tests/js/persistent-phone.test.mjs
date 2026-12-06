@@ -15,7 +15,7 @@ function setup(child = false) {
   class Registerer{stateChange=new Signal();async register(){this.stateChange.emit('Registered');}}
   class Invitation{state='Initial';stateChange=new Signal();remoteIdentity={displayName:'Test caller'};track={kind:'audio',enabled:true};sessionDescriptionHandler={peerConnection:{getSenders:()=>[{track:this.track}],getReceivers:()=>[]}};async invite(options){this.lastInvite=options;this.sessionDescriptionHandlerOptionsReInvite=options.sessionDescriptionHandlerOptions;if(this.rejectHold)options.requestDelegate.onReject();else options.requestDelegate.onAccept();}async accept(){this.state='Established';this.stateChange.emit(this.state);}async bye(){this.state='Terminated';this.stateChange.emit(this.state);}async reject(){this.state='Terminated';this.stateChange.emit(this.state);}}
   const SIP={UserAgent,Registerer,Invitation,RegistererState:{Registered:'Registered'},SessionState:{Initial:'Initial',Establishing:'Establishing',Established:'Established',Terminated:'Terminated'}};
-  vm.runInNewContext(source,{window,document,SIP,MediaStream:class {getTracks(){return [];}},console,setTimeout,clearTimeout});
+  vm.runInNewContext(source,{window,document,SIP,MediaStream:class {getTracks(){return [];}},console,setTimeout,clearTimeout,setInterval:()=>1,clearInterval:()=>{}});
   return {window,events,agents,toast,Invitation,status};
 }
 test('incoming call can be answered, retained across workspace navigation, and ended',async()=>{

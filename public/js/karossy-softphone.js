@@ -34,6 +34,69 @@ import * as SIP from 'https://cdn.jsdelivr.net/npm/sip.js@0.21.2/lib/index.js';
   };
   let remoteAudio;
 
+  let ringContext;
+  let ringTimer;
+  let ringGain;
+  let ringOscillators = [];
+  let ringingSession;
+  const stopRing = () => {
+    ringingSession = undefined;
+    clearInterval(ringTimer);
+    ringTimer = undefined;
+    if (ringGain && ringContext) {
+      ringGain.gain.cancelScheduledValues(ringContext.currentTime);
+      ringGain.gain.setValueAtTime(0, ringContext.currentTime);
+    }
+    ringOscillators.forEach((oscillator) => { try { oscillator.stop(); } catch (_) {} });
+    ringOscillators = [];
+  };
+  const ringPulse = () => {
+    if (!ringContext || ringContext.state !== 'running' || !ringingSession || session !== ringingSession) return;
+    const at = ringContext.currentTime;
+    ringGain.gain.cancelScheduledValues(at);
+    ringGain.gain.setValueAtTime(0, at);
+    // Two gentle telephone rings, followed by a pause.
+    [0, 0.65].forEach((offset) => {
+      ringGain.gain.linearRampToValueAtTime(0, at + offset);
+      ringGain.gain.linearRampToValueAtTime(0.07, at + offset + 0.02);
+      ringGain.gain.setValueAtTime(0.07, at + offset + 0.4);
+      ringGain.gain.linearRampToValueAtTime(0, at + offset + 0.44);
+    });
+  };
+  const enableRingAudio = () => {
+    try {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContext) return;
+      ringContext = ringContext || new AudioContext();
+      if (!ringGain) {
+        ringGain = ringContext.createGain();
+        ringGain.gain.value = 0;
+        ringGain.connect(ringContext.destination);
+      }
+      if (ringContext.state === 'suspended') ringContext.resume().then(ringPulse).catch(() => {});
+      if (ringingSession && !ringOscillators.length) {
+        ringOscillators = [440, 480].map((frequency) => {
+          const oscillator = ringContext.createOscillator();
+          oscillator.frequency.value = frequency;
+          oscillator.connect(ringGain);
+          oscillator.start();
+          return oscillator;
+        });
+        ringPulse();
+      }
+    } catch (_) { /* Audio restrictions must never stop the incoming-call popup. */ }
+  };
+  const startRing = (invitation) => {
+    stopRing();
+    ringingSession = invitation;
+    enableRingAudio();
+    ringTimer = setInterval(ringPulse, 3500);
+  };
+  const bindAudioUnlock = (doc) => {
+    ['pointerdown', 'keydown', 'touchstart'].forEach((event) => doc.addEventListener?.(event, enableRingAudio, { passive: true }));
+  };
+  bindAudioUnlock(document);
+
   const setStatus = (label, tone) => {
     currentLabel = label;
     updateToast();
@@ -66,6 +129,7 @@ import * as SIP from 'https://cdn.jsdelivr.net/npm/sip.js@0.21.2/lib/index.js';
   const normalizedNumber = () => (pageDocument().querySelector('[data-call-number]')?.value || '').trim().replace(/[^0-9+*#]/g, '');
 
   const releaseSession = () => {
+    stopRing();
     session = undefined;
     held = false;
     holdPending = false;
@@ -92,6 +156,7 @@ import * as SIP from 'https://cdn.jsdelivr.net/npm/sip.js@0.21.2/lib/index.js';
   const watchSession = (activeSession, incoming) => {
     activeSession.stateChange.addListener((state) => {
       if (state === SIP.SessionState.Established) {
+        stopRing();
         connectAudio(activeSession);
         setStatus('Call connected', 'active');
         setButton('End call', 'bi-telephone-x-fill');
@@ -99,6 +164,7 @@ import * as SIP from 'https://cdn.jsdelivr.net/npm/sip.js@0.21.2/lib/index.js';
       if (state === SIP.SessionState.Terminated) releaseSession();
     });
     if (incoming) {
+      startRing(activeSession);
       setStatus('Incoming call', 'ringing');
       setButton('Answer call', 'bi-telephone-inbound-fill');
     }
@@ -171,6 +237,7 @@ import * as SIP from 'https://cdn.jsdelivr.net/npm/sip.js@0.21.2/lib/index.js';
     if (!session) return false;
     try {
       if (session.state === SIP.SessionState.Initial || session.state === SIP.SessionState.Establishing) {
+        stopRing();
         await session.accept({ sessionDescriptionHandlerOptions: { constraints: { audio: true, video: false } } });
       } else {
         await session.bye();
@@ -178,6 +245,7 @@ import * as SIP from 'https://cdn.jsdelivr.net/npm/sip.js@0.21.2/lib/index.js';
       return true;
     } catch (error) {
       console.error('Karossy call action failed', error);
+      if (session instanceof SIP.Invitation && session.state === SIP.SessionState.Initial) startRing(session);
       setStatus('Call action failed', 'error');
       return false;
     }
@@ -258,6 +326,7 @@ import * as SIP from 'https://cdn.jsdelivr.net/npm/sip.js@0.21.2/lib/index.js';
   document.querySelector('[data-global-end]')?.addEventListener('click', endCall);
   const bindPage = () => {
     const doc = pageDocument();
+    bindAudioUnlock(doc);
     doc.querySelector('[data-call-start]')?.addEventListener('click', call);
     doc.querySelector('[data-softphone-answer]')?.addEventListener('click', answerOrEnd);
     doc.querySelector('[data-softphone-decline]')?.addEventListener('click', endCall);
