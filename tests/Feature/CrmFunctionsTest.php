@@ -184,4 +184,12 @@ final class CrmFunctionsTest extends TestCase
         CallCenterExtension::create(['user_id' => $agent->id, 'extension' => '1999', 'status' => 'away', 'can_receive_calls' => true]);
         $this->postJson('/support/chat/rooms',['name' => 'Wait for an agent'])->assertCreated()->assertJsonPath('assigned_user_id',null);
     }
+    public function test_staff_can_open_chat_workspace_but_customers_cannot(): void
+    {
+        $staff = $this->staff();
+        $this->actingAs($staff)->get('/crm/chat')->assertOk()->assertSee('Team chat')->assertSee('karossy-chat.js', false);
+        $customer = User::factory()->create(['status' => 'active']);
+        $this->actingAs($customer)->get('/crm/chat')->assertForbidden();
+    }
+
 }

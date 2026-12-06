@@ -2,7 +2,7 @@
 @section('title', 'Overview')
 @section('topbar-title', 'Dashboard')
 @section('content')
-<div class="crm-page-heading"><div><p class="crm-eyebrow">{{ now()->format('l, F j') }}</p><h1>Good morning, {{ explode(' ', auth()->user()?->name ?? 'Team')[0] }}.</h1><p>Your Karossy operations at a glance.</p></div><div class="crm-heading-actions"><a href="{{ route('crm.bookings.index') }}" class="crm-button crm-button-quiet"><i class="bi bi-calendar-plus"></i>View bookings</a><a href="{{ route('crm.workspace', 'sales') }}" class="crm-button"><i class="bi bi-plus-lg"></i>New deal</a></div></div>
+<div class="crm-page-heading"><div><p class="crm-eyebrow">{{ $dashboardNow->format('l, F j') }}</p><h1>{{ $greeting }}, {{ explode(' ', auth()->user()?->name ?? 'Team')[0] }}.</h1><p>Your Karossy operations at a glance.</p></div><div class="crm-heading-actions"><a href="{{ route('crm.bookings.index') }}" class="crm-button crm-button-quiet"><i class="bi bi-calendar-plus"></i>View bookings</a><a href="{{ route('crm.workspace', 'sales') }}" class="crm-button"><i class="bi bi-plus-lg"></i>New deal</a></div></div>
 
 
 

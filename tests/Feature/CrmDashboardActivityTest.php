@@ -41,4 +41,17 @@ final class CrmDashboardActivityTest extends TestCase
         $this->assertSame(['Task 6', 'Task 5', 'Task 4', 'Task 3'], $groups[3]['items']->pluck('title')->all());
         $this->assertCount(0, $groups[1]['items']);
     }
+    public function test_greeting_and_date_follow_lagos_time(): void
+    {
+        $owner = User::factory()->create(['account_type' => 'admin', 'status' => 'active']);
+        $owner->roles()->attach(Role::create(['name' => 'super-admin', 'label' => 'Owner']));
+        foreach (['2026-12-06 08:00:00' => 'Good morning', '2026-12-06 15:45:00' => 'Good afternoon', '2026-12-06 18:00:00' => 'Good evening'] as $utc => $greeting) {
+            $this->travelTo(\Illuminate\Support\Carbon::parse($utc, 'UTC'));
+            $this->actingAs($owner)->get('/crm')->assertOk()->assertSee($greeting);
+        }
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-06 23:30:00', 'UTC'));
+        $this->get('/crm')->assertSee('Monday, December 7');
+        $this->travelBack();
+    }
+
 }

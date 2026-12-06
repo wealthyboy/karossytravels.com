@@ -25,6 +25,7 @@
             ['label' => 'Activities', 'icon' => 'bi-check2-square', 'module' => 'activities'],
         ]],
         ['label' => 'Communications', 'icon' => 'bi-chat-dots', 'items' => [
+            ['label' => 'Team chat', 'icon' => 'bi-chat-square-text', 'route' => 'crm.chat.index'],
             ['label' => 'Inbox', 'icon' => 'bi-inboxes', 'route' => 'crm.inbox.index'],
             ['label' => 'Calls', 'icon' => 'bi-telephone', 'route' => 'crm.calls.index'],
             ['label' => 'Notifications', 'icon' => 'bi-bell', 'module' => 'notifications'],

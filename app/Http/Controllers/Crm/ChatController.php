@@ -18,6 +18,11 @@ use Illuminate\Validation\ValidationException;
 
 final class ChatController extends Controller
 {
+    public function workspace()
+    {
+        return view('crm.chat.index');
+    }
+
     public function presence(Request $request, ChatAccess $access)
     {
         abort_unless($access->staff($request->user()), 403);

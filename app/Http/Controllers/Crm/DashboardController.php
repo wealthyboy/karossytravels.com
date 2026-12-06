@@ -14,6 +14,8 @@ final class DashboardController extends Controller
 {
     public function __invoke(\App\Services\Crm\DashboardActivity $activity): View
     {
+        $dashboardNow = now()->timezone(config('crm.timezone', 'Africa/Lagos'));
+        $greeting = match (true) { $dashboardNow->hour < 12 => 'Good morning', $dashboardNow->hour < 18 => 'Good afternoon', default => 'Good evening' };
         $today = today();
         $bookings = Booking::query();
         $payments = Payment::query()->where('status', 'paid');
@@ -27,6 +29,8 @@ final class DashboardController extends Controller
         $revenueMax = max(1, (int) $revenueByDay->max());
 
         return view('crm.dashboard', [
+            'dashboardNow' => $dashboardNow,
+            'greeting' => $greeting,
             'todayBookings' => (clone $bookings)->whereDate('created_at', $today)->count(),
             'todayRevenue' => $todayRevenue,
             'conversionRate' => $weekTotal ? round(($weekConfirmed / $weekTotal) * 100, 1) : 0,

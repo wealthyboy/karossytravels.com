@@ -214,6 +214,7 @@ $registerCrmRoutes = function (bool $includeDashboard = true): void {
     Route::get('/calls', [CrmCallCenterController::class, 'index'])->middleware('permission:dashboard.view')->name('calls.index');
     Route::put('/calls/availability', [CrmCallCenterController::class, 'updateStatus'])->middleware('permission:dashboard.view')->name('calls.availability');
     Route::post('/calls/log', [CrmCallCenterController::class, 'store'])->middleware('permission:dashboard.view')->name('calls.store');
+    Route::get('/chat', [\App\Http\Controllers\Crm\ChatController::class, 'workspace'])->middleware([\App\Http\Middleware\RequireActiveCrmStaff::class, 'permission:dashboard.view'])->name('chat.index');
     Route::get('/inbox', [CrmInboxController::class, 'index'])->middleware('permission:dashboard.view')->name('inbox.index');
     Route::get('/travel/flights', [CrmTravelDeskController::class, 'flights'])->middleware('permission:bookings.view')->name('travel.flights.index');
     Route::post('/travel/flights/search', [CrmTravelDeskController::class, 'searchFlights'])->middleware(['permission:bookings.view', 'throttle:30,1'])->name('travel.flights.search');
