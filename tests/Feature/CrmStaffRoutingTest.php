@@ -22,6 +22,16 @@ final class CrmStaffRoutingTest extends TestCase
         return $user;
     }
 
+    public function test_connected_available_owner_joins_call_queue_without_becoming_default_task_handler(): void
+    {
+        $owner = $this->agent('1001');
+        $owner->roles()->sync([Role::firstOrCreate(['name'=>'super-admin'], ['label'=>'Owner'])->id]);
+        $this->artisan('telephony:queue-config')->expectsOutputToContain('PJSIP/1001')->assertSuccessful();
+        $this->assertFalse(app(\App\Services\Crm\AvailableStaff::class)->query()->whereKey($owner->id)->exists());
+        $owner->callExtension->update(['status'=>'offline']);
+        $this->artisan('telephony:queue-config')->doesntExpectOutputToContain('PJSIP/1001')->assertSuccessful();
+    }
+
     public function test_phone_is_available_across_crm_pages_without_exposing_another_agents_credentials(): void
     {
         $agent = $this->agent('1002');

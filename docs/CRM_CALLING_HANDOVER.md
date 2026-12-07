@@ -107,3 +107,7 @@ Confirm which device/account is ringing. In the OUTER document inspect data-phon
 ## Instructions for the next ChatGPT
 
 Read this file, current Git state and live Asterisk status before editing. Continue from observed evidence. The user wants stable multi-agent routing, visible controls on every CRM page and safe transfer. Do not change the public website UI. Report exactly which automated and real-call tests passed; never equate a successful deploy or mock test with a completed human call test. Use browser access to the existing DigitalOcean console if SSH is unavailable. The owner can supply caller devices and microphone interactions; do not make unsolicited external calls.
+
+## Owner queue correction — 7 December
+
+Live diagnosis found only 1002 in karossy-staff, despite owner 1001 being connected, Available and allowed to receive calls. Shared AvailableStaff query excluded the super-admin role, so the owner was fallback-only. Queue rendering now explicitly includes super-admin alongside customer-agent/operations, preserving task-assignment defaults. A regression test verifies an available connected owner joins the queue and an offline owner does not. The extra Jacob 1 test window on the owner's computer was signed out; this was an actual registered phone, not evidence that another computer was powered on. Owner popup was verified by an internal call: Answer connected, navigation preserved controls, End cleared it. Staff popup was visually verified after refresh; staff answer/audio still needs a human test.

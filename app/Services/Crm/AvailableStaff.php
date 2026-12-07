@@ -15,11 +15,11 @@ final class AvailableStaff
             ->where(fn ($q) => $q->whereDoesntHave('callExtension')->orWhereHas('callExtension', fn ($q) => $q->where('status', 'available')));
     }
 
-    public function query(): Builder
+    public function query(array $roles = ['customer-agent', 'operations']): Builder
     {
         return User::query()->where('account_type', 'admin')->where('status', 'active')
             ->whereHas('staffSessions', fn ($q) => $q->whereNull('ended_at')->where('last_seen_at', '>=', now()->subSeconds(90)))
-            ->whereHas('roles', fn ($q) => $q->whereIn('name', ['customer-agent', 'operations']))
+            ->whereHas('roles', fn ($q) => $q->whereIn('name', $roles))
             ->whereHas('callExtension', fn ($q) => $q->where('status', 'available')->where('can_receive_calls', true));
     }
 }

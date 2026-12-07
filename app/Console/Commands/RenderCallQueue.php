@@ -16,7 +16,7 @@ final class RenderCallQueue extends Command
             'wrapuptime=5', 'ringinuse=no', 'autofill=yes', 'joinempty=paused,invalid,unavailable', 'leavewhenempty=paused,invalid,unavailable',
             'musicclass=default', 'announce-position=no', 'announce-holdtime=no',
             'periodic-announce=custom/karossy-holding', 'periodic-announce-frequency=60'];
-        foreach ($staff->query()->with('callExtension')->orderBy('id')->get() as $user) {
+        foreach ($staff->query(['customer-agent', 'operations', 'super-admin'])->with('callExtension')->orderBy('id')->get() as $user) {
             $extension = $user->callExtension;
             $phone = $extension->settings ?? [];
             if (!($phone['phone_connected'] ?? false) || !isset($phone['phone_seen_at']) || \Carbon\Carbon::parse($phone['phone_seen_at'])->lt(now()->subSeconds(90))) continue;
