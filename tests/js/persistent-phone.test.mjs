@@ -98,3 +98,14 @@ test('attended transfer refers the established consultation session',async()=>{
  await x.toast.children['[data-transfer-complete]'].handlers.click();assert.equal(a.referredTo,colleague);
  a.referOptions.onNotify({accept:async()=>{},request:{body:'SIP/2.0 200 OK'}});assert.equal(a.state,'Terminated');assert.equal(colleague.state,'Terminated');
 });
+
+test('declined queued caller cannot ring again but a new caller can',async()=>{
+ const x=setup();await new Promise(resolve=>setImmediate(resolve));
+ const make=(id)=>{const call=new x.Invitation();call.request={getHeader:()=>id};return call;};
+ const first=make('linked-1');x.agents[0].options.delegate.onInvite(first);
+ await x.toast.children['[data-global-end]'].handlers.click();
+ const retry=make('linked-1');x.agents[0].options.delegate.onInvite(retry);
+ assert.equal(retry.state,'Terminated');assert.equal(x.toast.hidden,true);
+ const next=make('linked-2');x.agents[0].options.delegate.onInvite(next);
+ assert.equal(x.toast.hidden,false);assert.equal(next.state,'Initial');
+});

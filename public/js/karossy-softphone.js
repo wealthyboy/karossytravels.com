@@ -39,6 +39,9 @@ import * as SIP from 'https://cdn.jsdelivr.net/npm/sip.js@0.21.2/lib/index.js';
   let userAgent;
   let registerer;
   let session;
+  const declinedCalls = new Map();
+  const callIdentity = (invitation) => invitation.request?.getHeader?.('X-Karossy-Call-ID');
+
   let held = false;
   let holdPending = false;
   let connected = false;
@@ -230,7 +233,13 @@ import * as SIP from 'https://cdn.jsdelivr.net/npm/sip.js@0.21.2/lib/index.js';
         transportOptions: { server: config.server },
         delegate: {
           onDisconnect: () => { connected = false; heartbeat(); if (!session) setStatus('Phone reconnecting…', 'loading'); retryPhone(); },
-          onInvite: (invitation) => { if (session) { invitation.reject({ statusCode: 486 }).catch(() => {}); return; }
+          onInvite: (invitation) => {
+            const now = Date.now();
+            for (const [id, expires] of declinedCalls) if (expires < now) declinedCalls.delete(id);
+            if (declinedCalls.has(callIdentity(invitation))) {
+              invitation.reject({statusCode: 486}).catch(() => {}); return;
+            }
+            if (session) { invitation.reject({ statusCode: 486 }).catch(() => {}); return; }
             session = invitation; heartbeat();
             const identity = invitation.remoteIdentity;
             if (toast) toast.querySelector('[data-phone-caller]').textContent = identity?.displayName || identity?.uri?.user || 'Unknown caller';
@@ -362,7 +371,11 @@ import * as SIP from 'https://cdn.jsdelivr.net/npm/sip.js@0.21.2/lib/index.js';
     if (!session) return;
     try {
       if (session.state === SIP.SessionState.Established) await session.bye();
-      else if (session instanceof SIP.Invitation) await session.reject({ statusCode: 486 });
+      else if (session instanceof SIP.Invitation) {
+        const id = callIdentity(session);
+        if (id) declinedCalls.set(id, Date.now() + 10 * 60 * 1000);
+        await session.reject({ statusCode: 486 });
+      }
       else if (session instanceof SIP.Inviter) await session.cancel();
     } catch (error) { setStatus('Could not end call; please retry', 'error'); }
   };
