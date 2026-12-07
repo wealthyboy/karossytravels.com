@@ -211,6 +211,8 @@ $registerCrmRoutes = function (bool $includeDashboard = true): void {
     Route::get('/bookings', [CrmBookingController::class, 'index'])->middleware('permission:bookings.view')->name('bookings.index');
     Route::get('/bookings/{booking}', [CrmBookingController::class, 'show'])->middleware('permission:bookings.view')->name('bookings.show');
     Route::put('/bookings/{booking}/assignment', [CrmBookingController::class, 'assign'])->middleware('permission:bookings.manage')->name('bookings.assign');
+    Route::post('/calls/phone-heartbeat', [CrmCallCenterController::class, 'phoneHeartbeat'])->middleware('permission:dashboard.view')->name('calls.phone-heartbeat');
+    Route::get('/calls/transfer-agents', [CrmCallCenterController::class, 'transferAgents'])->middleware('permission:dashboard.view')->name('calls.transfer-agents');
     Route::get('/calls', [CrmCallCenterController::class, 'index'])->middleware('permission:dashboard.view')->name('calls.index');
     Route::put('/calls/availability', [CrmCallCenterController::class, 'updateStatus'])->middleware('permission:dashboard.view')->name('calls.availability');
     Route::post('/calls/log', [CrmCallCenterController::class, 'store'])->middleware('permission:dashboard.view')->name('calls.store');

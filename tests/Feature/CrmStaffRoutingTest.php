@@ -17,7 +17,7 @@ final class CrmStaffRoutingTest extends TestCase
         }
         $user = User::factory()->create(['account_type' => 'admin', 'status' => 'active']);
         $user->roles()->attach($role);
-        CallCenterExtension::create(['user_id' => $user->id, 'extension' => $extension, 'status' => $status, 'can_receive_calls' => true, 'sip_password' => str_repeat('a', 48)]);
+        CallCenterExtension::create(['user_id' => $user->id, 'extension' => $extension, 'status' => $status, 'can_receive_calls' => true, 'sip_password' => str_repeat('a', 48), 'settings'=>['phone_connected'=>true,'phone_seen_at'=>now()->toIso8601String()]]);
         \App\Models\StaffSession::create(['user_id'=>$user->id,'session_hash'=>hash('sha256',$extension),'started_at'=>now(),'last_seen_at'=>now()]);
         return $user;
     }
@@ -84,5 +84,19 @@ final class CrmStaffRoutingTest extends TestCase
         $output=\Illuminate\Support\Facades\Artisan::output();
         foreach (['PJSIP/1002,0,Agent '.$one->id.',PJSIP/1002','ringinuse=no','autofill=yes','leavewhenempty=paused,invalid,unavailable'] as $setting) $this->assertStringContainsString($setting,$output);
         $this->assertStringNotContainsString('PJSIP/1003',$output);
+    }
+    public function test_phone_heartbeat_rejects_another_login_and_records_current_connection(): void
+    {
+        $one=$this->agent('1002'); $two=$this->agent('1003');
+        $this->actingAs($one)->postJson('/crm/calls/phone-heartbeat',['extension'=>'1003','connected'=>true,'busy'=>false])->assertStatus(409);
+        $this->postJson('/crm/calls/phone-heartbeat',['extension'=>'1002','connected'=>true,'busy'=>true])->assertOk();
+        $this->assertTrue($one->callExtension->fresh()->settings['phone_busy']);
+        $two->callExtension->update(['settings'=>['phone_connected'=>false,'phone_seen_at'=>now()->toIso8601String()]]);
+        $this->getJson('/crm/calls/transfer-agents')->assertOk()->assertJsonFragment(['extension'=>'1003','state'=>'offline','available'=>false])->assertDontSee('sip_password');
+        $this->artisan('telephony:queue-config')->doesntExpectOutputToContain('PJSIP/1003')->assertSuccessful();
+        $two->callExtension->update(['settings'=>['phone_connected'=>true,'phone_busy'=>false,'phone_seen_at'=>now()->toIso8601String()]]);
+        $this->getJson('/crm/calls/transfer-agents')->assertJsonFragment(['extension'=>'1003','state'=>'available','available'=>true]);
+        $two->callExtension->update(['settings'=>['phone_connected'=>true,'phone_seen_at'=>now()->subMinutes(2)->toIso8601String()]]);
+        $this->artisan('telephony:queue-config')->doesntExpectOutputToContain('PJSIP/1003')->assertSuccessful();
     }
 }

@@ -41,6 +41,37 @@ final class CallCenterController extends Controller
         return back()->with('success', 'Call availability updated.');
     }
 
+    public function phoneHeartbeat(Request $request)
+    {
+        abort_unless($request->user()->isAdmin() && $request->user()->status === 'active', 403);
+        $data = $request->validate(['extension' => ['required', 'string'], 'connected' => ['required', 'boolean'], 'busy' => ['required', 'boolean']]);
+        $extension = $this->extensionFor($request);
+        if ($extension->extension !== $data['extension']) {
+            return response()->json(['message' => 'Your login changed in another tab. Reload this page to reconnect the correct phone.'], 409);
+        }
+        \Illuminate\Support\Facades\DB::transaction(function () use ($extension, $data) {
+            $locked = CallCenterExtension::whereKey($extension->id)->lockForUpdate()->firstOrFail();
+            $locked->update(['settings' => [...($locked->settings ?? []), 'phone_connected' => $data['connected'], 'phone_busy' => $data['busy'], 'phone_seen_at' => now()->toIso8601String()]]);
+        });
+        app(TeamController::class)->heartbeat($request->merge(['active' => false]));
+        return response()->json(['extension' => $extension->extension, 'status' => $extension->status]);
+    }
+
+    public function transferAgents(Request $request)
+    {
+        abort_unless($request->user()->isAdmin() && $request->user()->status === 'active', 403);
+        return response()->json(CallCenterExtension::with('user')->where('user_id', '!=', $request->user()->id)
+            ->where('can_receive_calls', true)->whereHas('user', fn ($q) => $q->where('status', 'active')->where('account_type', 'admin'))
+            ->get()->filter(fn ($extension) => preg_match('/^[0-9]{4,6}$/D', $extension->extension))
+            ->map(function ($extension) {
+                $settings = $extension->settings ?? [];
+                $online = ($settings['phone_connected'] ?? false) && isset($settings['phone_seen_at']) && \Carbon\Carbon::parse($settings['phone_seen_at'])->gte(now()->subSeconds(90));
+                return ['name' => $extension->user->name, 'extension' => $extension->extension,
+                    'state' => !$online ? 'offline' : (($settings['phone_busy'] ?? false) ? 'busy' : $extension->status),
+                    'available' => $online && !($settings['phone_busy'] ?? false) && $extension->status === 'available'];
+            })->values());
+    }
+
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
