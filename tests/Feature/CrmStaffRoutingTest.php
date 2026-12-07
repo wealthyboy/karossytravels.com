@@ -28,6 +28,9 @@ final class CrmStaffRoutingTest extends TestCase
         $owner->roles()->sync([Role::firstOrCreate(['name'=>'super-admin'], ['label'=>'Owner'])->id]);
         $this->artisan('telephony:queue-config')->expectsOutputToContain('PJSIP/1001')->assertSuccessful();
         $this->assertFalse(app(\App\Services\Crm\AvailableStaff::class)->query()->whereKey($owner->id)->exists());
+        config(['telephony.owner_username'=>'1001', 'telephony.owner_password'=>'test-only-owner-password']);
+        $owner->callExtension->update(['sip_password'=>null]);
+        $this->artisan('telephony:queue-config')->expectsOutputToContain('PJSIP/1001')->assertSuccessful();
         $owner->callExtension->update(['status'=>'offline']);
         $this->artisan('telephony:queue-config')->doesntExpectOutputToContain('PJSIP/1001')->assertSuccessful();
     }

@@ -20,7 +20,8 @@ final class RenderCallQueue extends Command
             $extension = $user->callExtension;
             $phone = $extension->settings ?? [];
             if (!($phone['phone_connected'] ?? false) || !isset($phone['phone_seen_at']) || \Carbon\Carbon::parse($phone['phone_seen_at'])->lt(now()->subSeconds(90))) continue;
-            if ($extension->sip_password && preg_match('/^[0-9]{4,6}$/D', $extension->extension)) {
+            $hasCredentials = $extension->sip_password || ($user->isOwner() && (string) $extension->extension === (string) config('telephony.owner_username') && config('telephony.owner_password'));
+            if ($hasCredentials && preg_match('/^[0-9]{4,6}$/D', $extension->extension)) {
                 $lines[] = 'member => PJSIP/'.$extension->extension.',0,Agent '.$user->id.',PJSIP/'.$extension->extension;
             }
         }
