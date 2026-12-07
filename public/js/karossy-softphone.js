@@ -14,7 +14,16 @@ import * as SIP from 'https://cdn.jsdelivr.net/npm/sip.js@0.21.2/lib/index.js';
     document.querySelector('[data-transfer-consult]')?.toggleAttribute?.('disabled', transferPending || !!consultation);
     document.querySelector('[data-transfer-cancel]')?.toggleAttribute?.('disabled', transferPending);
     document.querySelector('[data-transfer-complete]')?.toggleAttribute?.('disabled', transferPending);
-    toast.hidden = !session && connected;
+    const visible = !!session || !connected;
+    toast.hidden = !visible;
+    // The call controls belong to the persistent outer document. Use the
+    // browser top layer so workspace frames and dialogs cannot cover them.
+    if (toast.showPopover) {
+      try {
+        if (visible && !toast.matches(':popover-open')) toast.showPopover();
+        else if (!visible && toast.matches(':popover-open')) toast.hidePopover();
+      } catch (_) { /* Fixed-position fallback remains usable. */ }
+    }
     toast.querySelector('[data-phone-heading]').textContent = !session ? 'Phone connection' : (ringing ? 'Incoming call' : (held ? 'Customer on hold' : 'Call in progress'));
     const transferButton = toast.querySelector('[data-global-transfer]');
     if (transferButton) { transferButton.hidden = session?.state !== SIP.SessionState.Established; transferButton.disabled = transferPending || !!consultation; }

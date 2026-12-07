@@ -6,6 +6,7 @@ const source = readFileSync(new URL('../../public/js/karossy-softphone.js', impo
 function node() { return {hidden:false,textContent:'',setAttribute(k,v){this[k]=v;},dataset:{},handlers:{},addEventListener(k,f){this.handlers[k]=f;},querySelector(s){return this.children?.[s] || null;}}; }
 function setup(child = false, AudioContext) {
   const toast=node(); toast.children=Object.fromEntries(['heading','caller','global-answer','global-hold','global-end','global-transfer','transfer-panel','transfer-status','transfer-agent','transfer-direct','transfer-consult','transfer-complete','transfer-cancel'].map(k=>[(k.startsWith('global')||k.startsWith('transfer'))?`[data-${k}]`:`[data-phone-${k}]`,node()]));
+  toast.matches=()=>!!toast.open; toast.showPopover=()=>{toast.open=true;}; toast.hidePopover=()=>{toast.open=false;};
   const status=node(); const config={textContent:JSON.stringify({username:'1002',password:'secret',server:'wss://example.test/ws',domain:'example.test'})};
   const document={getElementById:()=>config,querySelector:s=>s==='[data-phone-toast]'?toast:toast.children[s],querySelectorAll:()=>[status]};
   const events={}; const window={AudioContext,addEventListener:(k,f)=>events[k]=f,dispatchEvent:e=>events[e.type]?.()}; window.self=window; window.top=child?{}:window;
@@ -25,11 +26,11 @@ test('incoming call can be answered, retained across workspace navigation, and e
  const x=setup(); await new Promise(resolve=>setImmediate(resolve));
  assert.equal(x.agents.length,1);
  const invite=new x.Invitation(); x.agents[0].options.delegate.onInvite(invite);
- assert.equal(x.toast.hidden,false);assert.equal(x.toast.children['[data-global-answer]'].hidden,false);
+ assert.equal(x.toast.hidden,false);assert.equal(x.toast.open,true);assert.equal(x.toast.children['[data-global-answer]'].hidden,false);
  await x.toast.children['[data-global-answer]'].handlers.click();assert.equal(invite.state,'Established');
  const childStatus=node();x.window.karossyWorkspaceFrame={contentDocument:{querySelector:()=>null,querySelectorAll:()=>[childStatus]}};
  x.events['karossy:workspace-loaded']();assert.equal(childStatus.textContent,'Call connected');assert.equal(x.agents.length,1);
- await x.toast.children['[data-global-end]'].handlers.click();assert.equal(invite.state,'Terminated');assert.equal(x.toast.hidden,true);
+ await x.toast.children['[data-global-end]'].handlers.click();assert.equal(invite.state,'Terminated');assert.equal(x.toast.hidden,true);assert.equal(x.toast.open,false);
 });
 test('decline rejects the invitation and a second caller cannot replace a current call',async()=>{
  const x=setup();await new Promise(resolve=>setImmediate(resolve));
