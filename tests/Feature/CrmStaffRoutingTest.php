@@ -22,6 +22,16 @@ final class CrmStaffRoutingTest extends TestCase
         return $user;
     }
 
+    public function test_decline_disconnects_only_the_authenticated_agents_verified_call(): void
+    {
+        $agent = $this->agent('1002');
+        $this->mock(\App\Services\Telephony\DisconnectCaller::class, function ($mock) {
+            $mock->shouldReceive('disconnect')->once()->with('1002', '12345.67');
+        });
+        $this->actingAs($agent)->postJson('/crm/calls/decline', ['call_id'=>'12345.67','extension'=>'1003'])->assertNoContent();
+        $this->postJson('/crm/calls/decline', ['call_id'=>"bad\r\nAction: Hangup"])->assertUnprocessable();
+    }
+
     public function test_connected_available_owner_joins_call_queue_without_becoming_default_task_handler(): void
     {
         $owner = $this->agent('1001');

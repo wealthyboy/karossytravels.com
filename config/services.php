@@ -1,6 +1,12 @@
 <?php
 
 return [
+    'asterisk' => [
+        'host' => env('ASTERISK_AMI_HOST', '127.0.0.1'),
+        'port' => (int) env('ASTERISK_AMI_PORT', 5038),
+        'username' => env('ASTERISK_AMI_USERNAME'),
+        'password' => env('ASTERISK_AMI_PASSWORD'),
+    ],
 
     'google' => [
         'client_id' => env('GOOGLE_CLIENT_ID'),

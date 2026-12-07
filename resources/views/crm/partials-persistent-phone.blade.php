@@ -5,7 +5,7 @@
     $phonePassword = $phoneExtension?->sip_password ?: (auth()->user()->isOwner() ? config('telephony.owner_password') : null);
 @endphp
 @if($phoneUsername && $phonePassword)
-<script id="karossy-softphone-config" type="application/json">{!! json_encode(['username'=>$phoneUsername,'password'=>$phonePassword,'server'=>'wss://crm.karossytravels.online/ws','domain'=>'crm.karossytravels.online','heartbeatUrl'=>route('crm.calls.phone-heartbeat'),'agentsUrl'=>route('crm.calls.transfer-agents'),'csrf'=>csrf_token()], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
+<script id="karossy-softphone-config" type="application/json">{!! json_encode(['username'=>$phoneUsername,'password'=>$phonePassword,'server'=>'wss://crm.karossytravels.online/ws','domain'=>'crm.karossytravels.online','heartbeatUrl'=>route('crm.calls.phone-heartbeat'),'declineUrl'=>route('crm.calls.decline'),'agentsUrl'=>route('crm.calls.transfer-agents'),'csrf'=>csrf_token()], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
 <aside class="crm-phone-toast" data-phone-toast popover="manual" hidden aria-live="assertive" aria-label="Customer call">
 <strong data-phone-heading>Incoming call</strong><p data-phone-caller>Customer</p><span data-softphone-status>Connecting phone…</span>
 <div><button type="button" data-global-answer>Answer</button><button type="button" data-global-hold hidden aria-pressed="false">Hold</button><button type="button" data-global-transfer hidden>Transfer</button><button type="button" data-global-end>Decline</button></div>

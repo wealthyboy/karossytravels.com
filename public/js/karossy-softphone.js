@@ -373,7 +373,14 @@ import * as SIP from 'https://cdn.jsdelivr.net/npm/sip.js@0.21.2/lib/index.js';
       if (session.state === SIP.SessionState.Established) await session.bye();
       else if (session instanceof SIP.Invitation) {
         const id = callIdentity(session);
+        if (config.declineUrl) {
+          if (!id) throw new Error('Caller identity unavailable.');
+          const response = await fetch(config.declineUrl, {method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json',Accept:'application/json','X-CSRF-TOKEN':config.csrf},body:JSON.stringify({call_id:id})});
+          if (!response.ok) throw new Error('Caller could not be disconnected.');
+        }
         if (id) declinedCalls.set(id, Date.now() + 10 * 60 * 1000);
+        // Server hangup can terminate the invitation before the request returns.
+        if (!session || session.state === SIP.SessionState.Terminated) return;
         await session.reject({ statusCode: 486 });
       }
       else if (session instanceof SIP.Inviter) await session.cancel();

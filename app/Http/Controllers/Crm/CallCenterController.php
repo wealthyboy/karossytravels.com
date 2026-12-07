@@ -57,6 +57,18 @@ final class CallCenterController extends Controller
         return response()->json(['extension' => $extension->extension, 'status' => $extension->status]);
     }
 
+    public function declineCaller(Request $request, \App\Services\Telephony\DisconnectCaller $calls)
+    {
+        abort_unless($request->user()->isAdmin() && $request->user()->status === 'active', 403);
+        $data = $request->validate(['call_id'=>['required','string','regex:/^[0-9]+\\.[0-9]+$/D']]);
+        try {
+            $calls->disconnect($this->extensionFor($request)->extension, $data['call_id']);
+        } catch (\RuntimeException $error) {
+            return response()->json(['message'=>$error->getMessage()], 409);
+        }
+        return response()->noContent();
+    }
+
     public function transferAgents(Request $request)
     {
         abort_unless($request->user()->isAdmin() && $request->user()->status === 'active', 403);
