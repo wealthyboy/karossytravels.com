@@ -73,7 +73,7 @@
         @else
             <div class="row g-3">
                 @foreach($queues->where('is_active', true)->whereNotNull('department') as $queue)
-                    <form class="col-12 col-md-4" method="POST" action="{{ route('crm.calls.departments.update', $queue) }}">
+                    <form class="col-12 col-md-4" method="POST" action="{{ route('crm.calls.departments.update', $queue) }}" data-department-form>
                         @csrf
                         @method('PUT')
                         <fieldset>
@@ -115,6 +115,24 @@ document.querySelectorAll('[data-call-dial-pad]').forEach(pad => {
 document.querySelector('[data-call-clear]')?.addEventListener('click', () => {
     const input = document.querySelector('[data-call-number]');
     if (input) input.value = '';
+});
+document.querySelectorAll('[data-department-form]').forEach(form => {
+    const button = form.querySelector('button[type="submit"]');
+    const label = button.textContent;
+    form.addEventListener('submit', event => {
+        if (button.disabled) {
+            event.preventDefault();
+            return;
+        }
+        button.disabled = true;
+        button.textContent = 'Saving…';
+        form.setAttribute('aria-busy', 'true');
+    });
+    window.addEventListener('pageshow', () => {
+        button.disabled = false;
+        button.textContent = label;
+        form.removeAttribute('aria-busy');
+    });
 });
 </script>
 @endpush
