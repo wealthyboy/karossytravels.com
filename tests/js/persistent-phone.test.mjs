@@ -4,10 +4,10 @@ import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 const source = readFileSync(new URL('../../public/js/karossy-softphone.js', import.meta.url), 'utf8').replace(/^import .*;\n/, '');
 function node() { return {hidden:false,textContent:'',setAttribute(k,v){this[k]=v;},dataset:{},handlers:{},addEventListener(k,f){this.handlers[k]=f;},querySelector(s){return this.children?.[s] || null;}}; }
-function setup(child = false, AudioContext) {
+function setup(child = false, AudioContext, declineRequest) {
   const toast=node(); toast.children=Object.fromEntries(['heading','caller','global-answer','global-hold','global-end','global-transfer','transfer-panel','transfer-status','transfer-agent','transfer-direct','transfer-consult','transfer-complete','transfer-cancel'].map(k=>[(k.startsWith('global')||k.startsWith('transfer'))?`[data-${k}]`:`[data-phone-${k}]`,node()]));
   toast.matches=()=>!!toast.open; toast.showPopover=()=>{toast.open=true;}; toast.hidePopover=()=>{toast.open=false;};
-  const status=node(); const config={textContent:JSON.stringify({username:'1002',password:'secret',server:'wss://example.test/ws',domain:'example.test'})};
+  const status=node(); const config={textContent:JSON.stringify({username:'1002',password:'secret',server:'wss://example.test/ws',domain:'example.test',declineUrl:declineRequest && '/calls/decline'})};
   const document={getElementById:()=>config,querySelector:s=>s==='[data-phone-toast]'?toast:toast.children[s],querySelectorAll:()=>[status]};
   const events={}; const window={AudioContext,addEventListener:(k,f)=>events[k]=f,dispatchEvent:e=>events[e.type]?.()}; window.self=window; window.top=child?{}:window;
   const agents=[];
@@ -19,7 +19,7 @@ function setup(child = false, AudioContext) {
   class Inviter extends Invitation {constructor(){super();inviters.push(this);} async invite(){this.state='Establishing';} async cancel(){this.state='Terminated';this.stateChange.emit(this.state);}}
   Invitation.prototype.refer=async function(target,options){this.referredTo=target;this.referOptions=options;};
   const SIP={UserAgent,Registerer,Invitation,Inviter,RegistererState:{Registered:'Registered'},SessionState:{Initial:'Initial',Establishing:'Establishing',Established:'Established',Terminated:'Terminated'}};
-  vm.runInNewContext(source,{window,document,SIP,MediaStream:class {getTracks(){return [];}},console,setTimeout,clearTimeout,setInterval:()=>1,clearInterval:()=>{}});
+  vm.runInNewContext(source,{window,document,SIP,fetch:declineRequest,MediaStream:class {getTracks(){return [];}},console,setTimeout,clearTimeout,setInterval:()=>1,clearInterval:()=>{}});
   return {window,events,agents,toast,Invitation,status,inviters};
 }
 test('incoming call can be answered, retained across workspace navigation, and ended',async()=>{
@@ -108,4 +108,48 @@ test('declined queued caller cannot ring again but a new caller can',async()=>{
  assert.equal(retry.state,'Terminated');assert.equal(x.toast.hidden,true);
  const next=make('linked-2');x.agents[0].options.delegate.onInvite(next);
  assert.equal(x.toast.hidden,false);assert.equal(next.state,'Initial');
+});
+
+test('decline retries a failed server hangup without losing the incoming controls', async () => {
+  const requests = [];
+  const x = setup(false, undefined, async (url, options) => {
+    requests.push([url, JSON.parse(options.body)]);
+    return {ok: requests.length === 2};
+  });
+  await new Promise(resolve => setImmediate(resolve));
+  const incoming = new x.Invitation();
+  incoming.request = {getHeader: () => '12345.67'};
+  x.agents[0].options.delegate.onInvite(incoming);
+  const answer = x.toast.children['[data-global-answer]'];
+  const decline = x.toast.children['[data-global-end]'];
+
+  await decline.handlers.click();
+  assert.equal(incoming.state, 'Initial');
+  assert.equal(decline.textContent, 'Decline');
+  assert.equal(decline.disabled, false);
+  assert.equal(answer.hidden, false);
+  assert.match(x.status.textContent, /Could not decline call/);
+
+  await decline.handlers.click();
+  assert.equal(incoming.state, 'Terminated');
+  assert.equal(x.toast.hidden, true);
+  assert.deepEqual(requests, Array(2).fill(['/calls/decline', {call_id: '12345.67'}]));
+});
+
+test('an asynchronous decline cannot reject the next caller', async () => {
+  let resolveRequest;
+  const x = setup(false, undefined, () => new Promise(resolve => { resolveRequest = resolve; }));
+  await new Promise(resolve => setImmediate(resolve));
+  const first = new x.Invitation();
+  first.request = {getHeader: () => '12345.67'};
+  x.agents[0].options.delegate.onInvite(first);
+  const decline = x.toast.children['[data-global-end]'].handlers.click();
+  await first.reject();
+  const second = new x.Invitation();
+  second.request = {getHeader: () => '12345.68'};
+  x.agents[0].options.delegate.onInvite(second);
+  resolveRequest({ok: true});
+  await decline;
+  assert.equal(second.state, 'Initial');
+  assert.equal(x.toast.hidden, false);
 });

@@ -6,10 +6,11 @@ import * as SIP from 'https://cdn.jsdelivr.net/npm/sip.js@0.21.2/lib/index.js';
   const config = JSON.parse(configNode.textContent || '{}');
   const pageDocument = () => window.karossyWorkspaceFrame?.contentDocument || document;
   let currentLabel = 'Connecting phone…';
+  let currentTone = 'loading';
   const toast = document.querySelector('[data-phone-toast]');
   const updateToast = () => {
     if (!toast) return;
-    const ringing = currentLabel === 'Incoming call';
+    const ringing = isRinging();
     document.querySelector('[data-transfer-direct]')?.toggleAttribute?.('disabled', transferPending || !!consultation);
     document.querySelector('[data-transfer-consult]')?.toggleAttribute?.('disabled', transferPending || !!consultation);
     document.querySelector('[data-transfer-cancel]')?.toggleAttribute?.('disabled', transferPending);
@@ -33,12 +34,16 @@ import * as SIP from 'https://cdn.jsdelivr.net/npm/sip.js@0.21.2/lib/index.js';
     holdButton.textContent = holdPending ? (held ? 'Resuming…' : 'Holding…') : (held ? 'Resume' : 'Hold');
     holdButton.setAttribute('aria-pressed', String(held));
     toast.querySelector('[data-global-answer]').hidden = !ringing;
+    toast.querySelector('[data-global-answer]').disabled = !!decliningSession;
+    toast.querySelector('[data-global-end]').disabled = !!decliningSession;
     toast.querySelector('[data-global-end]').hidden = !session;
     toast.querySelector('[data-global-end]').textContent = ringing ? 'Decline' : 'End call';
   };
   let userAgent;
   let registerer;
   let session;
+  let decliningSession;
+  const isRinging = () => session instanceof SIP.Invitation && session.state === SIP.SessionState.Initial;
   const declinedCalls = new Map();
   const callIdentity = (invitation) => invitation.request?.getHeader?.('X-Karossy-Call-ID');
 
@@ -136,9 +141,10 @@ import * as SIP from 'https://cdn.jsdelivr.net/npm/sip.js@0.21.2/lib/index.js';
 
   const setStatus = (label, tone) => {
     currentLabel = label;
+    currentTone = tone || 'neutral';
     updateToast();
     const doc = pageDocument();
-    const ringing = label === 'Incoming call';
+    const ringing = isRinging();
     const active = !!session && !ringing;
     const panel = doc.querySelector('[data-softphone-panel]');
     if (panel) {
@@ -149,11 +155,13 @@ import * as SIP from 'https://cdn.jsdelivr.net/npm/sip.js@0.21.2/lib/index.js';
       doc.querySelector('[data-softphone-caller]').textContent = toast?.querySelector('[data-phone-caller]').textContent || 'Unknown caller';
       doc.querySelector('[data-softphone-actions]').hidden = !session;
       doc.querySelector('[data-softphone-answer]').hidden = !ringing;
+      doc.querySelector('[data-softphone-answer]').disabled = !!decliningSession;
+      doc.querySelector('[data-softphone-decline]').disabled = !!decliningSession;
       doc.querySelector('[data-softphone-decline]').textContent = ringing ? 'Decline' : 'End call';
     }
     [...document.querySelectorAll('[data-softphone-status]'), ...pageDocument().querySelectorAll('[data-softphone-status]')].forEach((node) => {
       node.textContent = label;
-      node.dataset.tone = tone || 'neutral';
+      node.dataset.tone = currentTone;
     });
   };
 
@@ -172,6 +180,7 @@ import * as SIP from 'https://cdn.jsdelivr.net/npm/sip.js@0.21.2/lib/index.js';
     transferPending = false; clearTimeout(transferTimer);
     if (transferPanel) transferPanel.hidden = true;
     session = undefined;
+    decliningSession = undefined;
     held = false;
     holdPending = false;
     heartbeat();
@@ -284,7 +293,7 @@ import * as SIP from 'https://cdn.jsdelivr.net/npm/sip.js@0.21.2/lib/index.js';
   };
 
   const answerOrEnd = async () => {
-    if (!session) return false;
+    if (!session || decliningSession) return false;
     try {
       if (session.state === SIP.SessionState.Initial || session.state === SIP.SessionState.Establishing) {
         stopRing();
@@ -302,7 +311,7 @@ import * as SIP from 'https://cdn.jsdelivr.net/npm/sip.js@0.21.2/lib/index.js';
   };
 
   const call = async () => {
-    if (session) return currentLabel === 'Incoming call' ? answerOrEnd() : endCall();
+    if (session) return isRinging() ? answerOrEnd() : endCall();
     if (!(await startPhone())) return;
     const number = normalizedNumber();
     if (!number) {
@@ -368,23 +377,42 @@ import * as SIP from 'https://cdn.jsdelivr.net/npm/sip.js@0.21.2/lib/index.js';
     return result;
   };
   const endCall = async () => {
-    if (!session) return;
+    const target = session;
+    if (!target || decliningSession) return;
+    const declining = isRinging();
     try {
-      if (session.state === SIP.SessionState.Established) await session.bye();
-      else if (session instanceof SIP.Invitation) {
-        const id = callIdentity(session);
-        if (config.declineUrl) {
-          if (!id) throw new Error('Caller identity unavailable.');
-          const response = await fetch(config.declineUrl, {method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json',Accept:'application/json','X-CSRF-TOKEN':config.csrf},body:JSON.stringify({call_id:id})});
+      if (target.state === SIP.SessionState.Established) {
+        await target.bye();
+      } else if (declining) {
+        decliningSession = target;
+        setStatus('Declining call…', 'loading');
+        const id = callIdentity(target);
+        // Direct staff calls do not have the queue's call identity header.
+        if (id && config.declineUrl) {
+          const response = await fetch(config.declineUrl, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {'Content-Type':'application/json', Accept:'application/json', 'X-CSRF-TOKEN':config.csrf},
+            body: JSON.stringify({call_id:id}),
+          });
           if (!response.ok) throw new Error('Caller could not be disconnected.');
         }
         if (id) declinedCalls.set(id, Date.now() + 10 * 60 * 1000);
-        // Server hangup can terminate the invitation before the request returns.
-        if (!session || session.state === SIP.SessionState.Terminated) return;
-        await session.reject({ statusCode: 486 });
+        // Asterisk may cancel this invitation while the request is in flight.
+        if (session === target && target.state === SIP.SessionState.Initial) {
+          await target.reject({statusCode:486});
+        }
+      } else if (target instanceof SIP.Inviter) {
+        await target.cancel();
       }
-      else if (session instanceof SIP.Inviter) await session.cancel();
-    } catch (error) { setStatus('Could not end call; please retry', 'error'); }
+    } catch (error) {
+      if (session === target) setStatus(declining ? 'Could not decline call. Try again.' : 'Could not end call. Try again.', 'error');
+    } finally {
+      if (decliningSession === target) {
+        decliningSession = undefined;
+        setStatus(currentLabel, currentTone);
+      }
+    }
   };
   const cancelConsult = async () => {
     if (transferPending) return;
@@ -465,7 +493,7 @@ import * as SIP from 'https://cdn.jsdelivr.net/npm/sip.js@0.21.2/lib/index.js';
     doc.querySelector('[data-call-start]')?.addEventListener('click', call);
     doc.querySelector('[data-softphone-answer]')?.addEventListener('click', answerOrEnd);
     doc.querySelector('[data-softphone-decline]')?.addEventListener('click', endCall);
-    setStatus(currentLabel);
+    setStatus(currentLabel, currentTone);
     setButton(session ? (currentLabel === 'Incoming call' ? 'Answer call' : 'End call') : 'Call', session ? 'bi-telephone-inbound-fill' : 'bi-telephone-fill');
   };
   window.addEventListener('karossy:workspace-loaded', bindPage);
