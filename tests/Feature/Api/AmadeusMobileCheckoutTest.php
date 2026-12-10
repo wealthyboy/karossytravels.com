@@ -100,6 +100,39 @@ final class AmadeusMobileCheckoutTest extends TestCase
         Http::assertNotSent(fn (Request $request) => str_contains($request->url(), '/booking/flight-orders') || str_contains($request->url(), '/transaction/initialize'));
     }
 
+    public function test_website_uses_the_same_amadeus_offer_and_creates_a_ticket_after_verified_payment(): void
+    {
+        $this->searchAmadeus(200);
+        config([
+            'services.travel.flight_provider' => 'amadeus',
+            'services.travel.mobile_flight_provider' => null,
+            'services.paystack.public_key' => 'pk_test_checkout',
+        ]);
+        $search = app(\App\Travel\FlightSearchService::class)->search([
+            'origin' => 'LOS', 'destination' => 'LHR', 'departure_date' => now()->addWeeks(4)->toDateString(),
+            'trip_type' => 'one_way', 'cabin' => 'economy', 'adults' => 1, 'currency' => 'NGN',
+            'session_id' => Str::uuid()->toString(),
+        ]);
+        $this->assertSame('amadeus', $search['provider']);
+        $offer = $search['offers'][0]['id'];
+        $this->postJson(route('checkout.travellers.store', $offer), $this->passengerInput())->assertOk();
+        $payment = $this->postJson(route('checkout.payment.initialize', $offer), ['terms' => true])->assertOk();
+        $attempt = CheckoutPaymentAttempt::where('reference', $payment->json('reference'))->sole();
+        $attempt->update([
+            'status' => 'paid', 'verified_at' => now(),
+            'gateway_response' => [
+                'status' => 'success', 'reference' => $attempt->reference,
+                'amount' => $attempt->amount_minor, 'currency' => $attempt->currency,
+            ],
+        ]);
+        $this->withoutVite()->postJson(route('checkout.payment.verify', $offer), [
+            'reference' => $attempt->reference,
+        ])->assertCreated()->assertJsonPath('pnr', 'PNR123');
+        $booking = Booking::sole();
+        $this->assertSame('website', $booking->source);
+        $this->assertSame('1251234567890', $booking->tickets()->sole()->ticket_number);
+    }
+
     private function searchAmadeus(int $issueStatus): array
     {
         config([

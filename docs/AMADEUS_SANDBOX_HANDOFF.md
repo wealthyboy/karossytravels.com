@@ -29,7 +29,7 @@ Not deployed or pushed. Production Amadeus client, paid booking/reconciliation, 
 
 ## Mobile booking and ticketing, 10 December 2026
 
-The mobile API uses the existing search, review, checkout and payment-status endpoints. `MOBILE_FLIGHT_PROVIDER=amadeus` selects Enterprise Amadeus for new app searches. `travel_api` selects the existing Sabre channel. Leaving this setting empty inherits `TRAVEL_PROVIDER`. A saved offer keeps its original supplier for repricing, reservations and ticketing. Website and hotel search continue to use `TRAVEL_PROVIDER`.
+Set `FLIGHT_PROVIDER=amadeus` to select Enterprise Amadeus for new flight searches on the website, CRM and mobile API. `MOBILE_FLIGHT_PROVIDER` can override the mobile API for a staged rollout. `travel_api` selects the existing Sabre channel. If no flight-specific setting is present, flight search inherits `TRAVEL_PROVIDER`, which still controls hotel search. A saved offer keeps its original supplier for repricing, reservations and ticketing.
 
 - `POST /api/v1/flights/search` uses the existing IP-based default currency and shared pricing adjustments. The app can still submit its chosen currency.
 - `GET /api/v1/flights/offers/{offer}` reprices with the offer's supplier. For Amadeus online checkout, send this displayed total as `expected_total_minor`.
@@ -38,5 +38,7 @@ The mobile API uses the existing search, review, checkout and payment-status end
 - For an incomplete or uncertain issuance response, use the stored supplier order ID to check Amadeus for existing documents. The app does not automatically issue twice. An explicit authority denial keeps the paid booking and records the ticketing failure.
 
 Configure the production host, credentials, issuing office and booking contact address in the server environment. Keep `AMADEUS_PRODUCTION_SALES_ENABLED=false` until Amadeus confirms Flight Order Issue permission and approves the agency settlement method. The current request uses the supplier's CASH settlement option. The mobile payment webhook uses the Laravel queue worker, with the existing app payment status endpoint also able to complete the verified payment.
+
+The website uses its existing Paystack checkout. Both channels prepare the supplier-priced payload before starting payment and create the reservation after verification. Rebuild the Laravel config cache and restart the queue worker after changing the production environment. Verify search and reprice with the production office before switching traffic.
 
 Live Enterprise sandbox check on 10 December returned three search offers, repriced one, and retrieved the existing test order. One issuance request returned 9112 again. Automated checkout coverage verifies successful simulated ticket documents, preservation of the PNR after a ticketing rejection and no repeat issuance after an ambiguous failure. A real ticket and production office access still require supplier confirmation.

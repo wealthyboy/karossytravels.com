@@ -345,6 +345,7 @@ final class AirOrderService
         $payload = data_get($attempt?->checkout_payload, 'amadeus_order');
         $validatedAt = data_get($attempt?->checkout_payload, 'amadeus_validated_at');
         if (! $attempt?->verified_at || $attempt->status !== 'paid' || $attempt->travel_offer_id !== $offer->id
+            || $attempt->gateway !== 'paystack'
             || ! is_array($payload) || ! $validatedAt) {
             throw new RuntimeException('Amadeus reservations require a verified payment for the validated fare.');
         }

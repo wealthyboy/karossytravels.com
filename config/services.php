@@ -26,6 +26,7 @@ return [
 
     'travel' => [
         'provider' => env('TRAVEL_PROVIDER', 'fake'),
+        'flight_provider' => env('FLIGHT_PROVIDER'),
         'mobile_flight_provider' => env('MOBILE_FLIGHT_PROVIDER'),
         'travel_api' => [
             'environment' => env('TRAVEL_API_ENVIRONMENT', 'cert'),

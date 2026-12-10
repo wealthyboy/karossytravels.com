@@ -72,13 +72,9 @@ final class MobileCheckoutController extends Controller
                 if (! isset($data['expected_total_minor'])) {
                     return response()->json(['message' => 'Confirm the validated fare total before payment.', 'error_code' => 'FARE_TOTAL_REQUIRED'], 422);
                 }
-                $amadeusOrder = [
-                    'amadeus_order' => app(FlightOrderRequestBuilder::class)->forCheckout(
-                        $offer->provider_payload ?? [], $data['travellers'], strtolower($data['contact']['email']),
-                        $phone, $data['contact']['phone_code'], (array) config('amadeus.production.contact_address'),
-                    ),
-                    'amadeus_validated_at' => $offer->last_validated_at->toIso8601String(),
-                ];
+                $amadeusOrder = app(FlightOrderRequestBuilder::class)->checkoutPayload(
+                    $offer, $data['travellers'], [...$data['contact'], 'phone' => $phone],
+                );
             }
 
             return $this->initialize($request, $paystack, $currency, $amount, strtolower($data['contact']['email']), [
@@ -333,6 +329,7 @@ final class MobileCheckoutController extends Controller
             'travellers' => ['required', 'array', 'min:1', 'max:9'], 'travellers.*.type' => ['required', Rule::in(['ADT', 'CNN', 'INF'])],
             'travellers.*.title' => ['required', Rule::in(['Mr', 'Mrs', 'Ms', 'Miss', 'Dr'])],
             'travellers.*.first_name' => ['required', 'string', 'max:80'], 'travellers.*.last_name' => ['required', 'string', 'max:80'],
+            'travellers.*.middle_name' => ['nullable', 'string', 'max:80'],
             'travellers.*.date_of_birth' => ['required', 'date', 'before:today'], 'travellers.*.gender' => ['required', Rule::in(['male', 'female', 'unspecified'])],
             'travellers.*.nationality' => ['required', 'size:2'], 'travellers.*.passport_number' => ['required', 'alpha_num', 'min:5', 'max:30'],
             'travellers.*.passport_country' => ['required', 'size:2'], 'travellers.*.passport_expiry' => ['required', 'date', 'after:today'],

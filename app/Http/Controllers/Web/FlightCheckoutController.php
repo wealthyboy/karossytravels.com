@@ -16,6 +16,7 @@ use App\Payments\PaystackService;
 use App\Mail\BookingInvoice;
 use App\Support\TravelLogger;
 use App\Travel\AirOrderService;
+use App\Travel\Amadeus\FlightOrderRequestBuilder;
 use App\Travel\CheckoutCustomerResolver;
 use App\Travel\Exceptions\BookingCreationException;
 use App\Travel\Exceptions\CheckoutIdentityException;
@@ -146,8 +147,8 @@ final class FlightCheckoutController extends Controller
         if ($offer->provider === 'amadeus_sandbox') {
             return $this->failure($request, 'This is a sandbox flight. Online payment is unavailable; use Book on hold to save a test request.', route('checkout.travellers', $offer), 422, 'SANDBOX_PAYMENT_DISABLED');
         }
-        if ($offer->provider === 'amadeus') {
-            return $this->failure($request, 'This fare is available for online payment in the Karossy app.', route('checkout.travellers', $offer), 422, 'USE_MOBILE_CHECKOUT');
+        if ($offer->provider === 'amadeus' && ! config('amadeus.production.sales_enabled')) {
+            return $this->failure($request, 'Online payment is currently unavailable for this supplier.', route('checkout.travellers', $offer), 422, 'SUPPLIER_PAYMENT_UNAVAILABLE');
         }
 
         $unresolvedPayment = CheckoutPaymentAttempt::query()
@@ -228,7 +229,17 @@ final class FlightCheckoutController extends Controller
             return response()->json($payload, 422);
         }
 
-        $demoPayment = $this->demoPaymentEnabled();
+        if ($offer->provider === 'amadeus') {
+            try {
+                $checkout += app(FlightOrderRequestBuilder::class)->checkoutPayload($offer->refresh(), $checkout['travellers'], $checkout['contact']);
+            } catch (\InvalidArgumentException $exception) {
+                report($exception);
+
+                return $this->failure($request, 'This fare could not be prepared for online payment. Please review your details or choose another flight.', route('checkout.travellers', $offer), 422, 'SUPPLIER_CHECKOUT_UNAVAILABLE');
+            }
+        }
+
+        $demoPayment = $offer->provider !== 'amadeus' && $this->demoPaymentEnabled();
         $publicKey = null;
         if (! $demoPayment) {
             $publicKey = trim((string) config('services.paystack.public_key'));
@@ -245,7 +256,11 @@ final class FlightCheckoutController extends Controller
         if (! in_array($currency, config('travel.currency.supported', ['NGN', 'USD']), true)) {
             $currency = 'USD';
         }
-        $base = $rates->convertMinor($offer->fresh()->selling_total_minor, $offer->currency, $currency)['amount_minor'];
+        $conversion = $rates->convertMinor($offer->fresh()->selling_total_minor, $offer->currency, $currency);
+        if ($offer->provider === 'amadeus' && $currency !== $conversion['currency']) {
+            return $this->failure($request, 'Currency conversion is temporarily unavailable. Please choose another currency.', route('checkout.travellers', $offer), 422, 'CURRENCY_UNAVAILABLE');
+        }
+        $base = $conversion['amount_minor'];
         $addonTotal = $addons->sum(fn (Addon $addon): int => $rates->convertMinor($addon->price_cents, $addon->currency, $currency)['amount_minor']);
         $amount = $base + $addonTotal;
         $reference = 'KAR-PAY-'.Str::upper(Str::random(18));
@@ -386,7 +401,7 @@ final class FlightCheckoutController extends Controller
 
         if (! ($attempt->status === 'paid' || $attempt->verified_at !== null)) {
             try {
-                $localCallback = $this->localCallbackFinalizationEnabled();
+                $localCallback = $offer->provider !== 'amadeus' && $this->localCallbackFinalizationEnabled();
                 $verified = $localCallback
                     ? [
                         'status' => 'success',
@@ -505,6 +520,7 @@ final class FlightCheckoutController extends Controller
             sendConfirmation: false,
             contact: $bookingContact,
             ownerUserId: $attempt->user_id,
+            paymentAttempt: $attempt,
         );
 
         $booking = $order->bookings()->where('product_type', 'flight')->firstOrFail();
@@ -625,6 +641,15 @@ final class FlightCheckoutController extends Controller
         if (in_array($offer->provider, ['amadeus', 'amadeus_sandbox'], true)) {
             abort_unless(BookingHoldSetting::current()->enabled, 422, 'Book on hold is unavailable.');
             abort_if(! empty($validated['addons']), 422, 'Add-ons are unavailable for this hold request.');
+            if ($offer->provider === 'amadeus') {
+                try {
+                    $revalidation->revalidate($offer);
+                } catch (Throwable $exception) {
+                    report($exception);
+
+                    return $this->failure($request, 'The live fare could not be confirmed. Please retry.', route('checkout.travellers', $offer), 422, 'FARE_REVALIDATION_FAILED');
+                }
+            }
             $customer = $customerResolver->transientCustomer((array) data_get($checkout, 'travellers.0', []), $checkout['contact']);
             $order = app(\App\Travel\LocalFlightHoldService::class)->create($offer, $customer, $checkout['travellers'], $checkout['contact'], $request->user()?->id);
             $request->session()->put("completed_orders.{$order->id}", true);

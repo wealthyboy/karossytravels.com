@@ -48,9 +48,10 @@ class AppServiceProvider extends ServiceProvider
         ));
 
         $this->app->bind(FlightProvider::class, function (): FlightProvider {
-            $provider = request()->routeIs('api.v1.flights.search') && config('services.travel.mobile_flight_provider')
-                ? (string) config('services.travel.mobile_flight_provider')
-                : (string) config('services.travel.provider');
+            $provider = config('services.travel.flight_provider') ?: config('services.travel.provider');
+            if (request()->routeIs('api.v1.flights.search')) {
+                $provider = config('services.travel.mobile_flight_provider') ?: $provider;
+            }
 
             // Synthetic inventory exists only for local UI development. Failing
             // loudly in production is safer than presenting fabricated schedules

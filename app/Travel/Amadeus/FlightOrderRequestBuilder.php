@@ -2,13 +2,26 @@
 
 namespace App\Travel\Amadeus;
 
+use App\Models\TravelOffer;
 use Illuminate\Support\Carbon;
 use InvalidArgumentException;
 
 /** Builds Enterprise Flight Create Orders 1.19 payloads from provider-priced data. */
 final class FlightOrderRequestBuilder
 {
-    public function forCheckout(array $offer, array $passengers, string $email, string $phone, string $phoneCode, array $address): array
+    public function checkoutPayload(TravelOffer $offer, array $passengers, array $contact): array
+    {
+        return [
+            'amadeus_order' => $this->forCheckout(
+                $offer->provider_payload ?? [], $passengers,
+                strtolower($contact['email']), $contact['phone'], $contact['phone_code'],
+                (array) config('amadeus.production.contact_address'),
+            ),
+            'amadeus_validated_at' => $offer->last_validated_at->toIso8601String(),
+        ];
+    }
+
+    private function forCheckout(array $offer, array $passengers, string $email, string $phone, string $phoneCode, array $address): array
     {
         if (($offer['instantTicketingRequired'] ?? false) || ($offer['paymentCardRequired'] ?? false)) {
             throw new InvalidArgumentException('This fare requires a different airline payment workflow.');
@@ -31,20 +44,27 @@ final class FlightOrderRequestBuilder
             if (! $passenger) {
                 throw new InvalidArgumentException('The travellers do not match the Amadeus fare.');
             }
-            $travelers[] = [
+            $traveler = [
                 'id' => (string) $pricing['travelerId'],
                 'dateOfBirth' => Carbon::parse($passenger['date_of_birth'])->toDateString(),
                 'gender' => strtoupper($passenger['gender']),
-                'name' => ['firstName' => $passenger['first_name'], 'lastName' => $passenger['last_name']],
-                'documents' => [[
+                'name' => array_filter([
+                    'firstName' => $passenger['first_name'],
+                    'middleName' => $passenger['middle_name'] ?? null,
+                    'lastName' => $passenger['last_name'],
+                ]),
+            ];
+            if (! empty($passenger['passport_number'])) {
+                $traveler['documents'] = [[
                     'documentType' => 'PASSPORT',
                     'number' => $passenger['passport_number'],
                     'expiryDate' => Carbon::parse($passenger['passport_expiry'])->toDateString(),
                     'issuanceCountry' => strtoupper($passenger['passport_country']),
                     'nationality' => strtoupper($passenger['nationality']),
                     'holder' => true,
-                ]],
-            ];
+                ]];
+            }
+            $travelers[] = $traveler;
         }
         if (count($travelers) !== count($passengers)) {
             throw new InvalidArgumentException('The travellers do not match the Amadeus fare.');
