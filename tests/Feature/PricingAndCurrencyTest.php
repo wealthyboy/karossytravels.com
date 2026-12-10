@@ -99,7 +99,7 @@ final class PricingAndCurrencyTest extends TestCase
             ->get('/')->assertOk()->assertSee('NGN</span><i class="bi bi-chevron-down public-action-chevron"', false);
         $this->withServerVariables(['REMOTE_ADDR' => '8.8.8.8'])
             ->get('/')->assertOk()->assertSee('USD</span><i class="bi bi-chevron-down public-action-chevron"', false);
-        Http::assertSent(fn ($request) => $request->url() === 'https://ipapi.co/197.210.1.10/json/');
+        Http::assertNotSent(fn ($request) => $request->url() === 'https://ipapi.co/197.210.1.10/json/');
         Http::assertSent(fn ($request) => $request->url() === 'https://ipapi.co/8.8.8.8/json/');
     }
 
@@ -112,6 +112,23 @@ final class PricingAndCurrencyTest extends TestCase
         $this->withServerVariables(['REMOTE_ADDR' => '8.8.8.8'])
             ->get('/')->assertOk()->assertSee('USD</span><i class="bi bi-chevron-down public-action-chevron"', false);
         Http::assertSent(fn ($request) => $request->url() === 'https://ipapi.co/8.8.8.8/json/');
+    }
+
+    public function test_automatic_currency_replaces_a_saved_usd_choice_when_nigerian_ip_is_detected(): void
+    {
+        config(['travel.currency.geo_lookup_enabled' => false]);
+        $this->withServerVariables(['REMOTE_ADDR' => '197.210.1.10'])
+            ->withSession(['display_currency' => 'USD']);
+        $this->get('/')->assertOk()->assertSee('USD</span><i class="bi bi-chevron-down public-action-chevron"', false);
+
+        $this->from('/')->post(route('currency.update'), ['currency' => 'AUTO'])
+            ->assertRedirect('/')->assertSessionHas('display_currency', 'AUTO');
+        $this->get('/')->assertOk()->assertSee('NGN</span><i class="bi bi-chevron-down public-action-chevron"', false);
+
+        foreach (['2001:470:1880::1', '::ffff:197.210.1.10'] as $address) {
+            $this->withServerVariables(['REMOTE_ADDR' => $address])
+                ->get('/')->assertOk()->assertSee('NGN</span><i class="bi bi-chevron-down public-action-chevron"', false);
+        }
     }
 
     public function test_frontend_search_uses_trusted_location_currency_and_applies_airline_markup(): void

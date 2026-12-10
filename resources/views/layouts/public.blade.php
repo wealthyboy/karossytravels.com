@@ -51,7 +51,31 @@
             </div>
             <div class="public-header-actions">
                 @php($activeCurrencyMeta = \App\Support\CurrencyMetadata::for($displayCurrency))
-                <div class="dropdown"><button class="public-header-action public-currency" type="button" data-bs-toggle="dropdown" aria-expanded="false"><span class="public-currency-flag" aria-hidden="true">{{ $activeCurrencyMeta['flag'] }}</span><span>{{ $displayCurrency }}</span><i class="bi bi-chevron-down public-action-chevron"></i></button><div class="dropdown-menu dropdown-menu-end currency-switcher-menu p-2">@foreach($supportedCurrencies as $currencyCode)@php($currencyMeta = \App\Support\CurrencyMetadata::for($currencyCode))<form method="POST" action="{{ route('currency.update') }}">@csrf<input type="hidden" name="currency" value="{{ $currencyCode }}"><button class="dropdown-item currency-switcher-option {{ $displayCurrency === $currencyCode ? 'active' : '' }}" type="submit"><span>{{ $currencyMeta['flag'] }}</span><span><strong>{{ $currencyCode }}</strong><small>{{ $currencyMeta['country'] }}</small></span>@if($displayCurrency === $currencyCode)<i class="bi bi-check2"></i>@endif</button></form>@endforeach</div></div>
+                <div class="dropdown">
+                    <button class="public-header-action public-currency" type="button" data-bs-toggle="dropdown" aria-expanded="false"><span class="public-currency-flag" aria-hidden="true">{{ $activeCurrencyMeta['flag'] }}</span><span>{{ $displayCurrency }}</span><i class="bi bi-chevron-down public-action-chevron"></i></button>
+                    <div class="dropdown-menu dropdown-menu-end currency-switcher-menu p-2">
+                        <form method="POST" action="{{ route('currency.update') }}">
+                            @csrf
+                            <input type="hidden" name="currency" value="AUTO">
+                            <button class="dropdown-item currency-switcher-option" type="submit">
+                                <span aria-hidden="true"><i class="bi bi-globe2"></i></span>
+                                <span><strong>Automatic</strong><small>Use my location</small></span>
+                            </button>
+                        </form>
+                        @foreach($supportedCurrencies as $currencyCode)
+                            @php($currencyMeta = \App\Support\CurrencyMetadata::for($currencyCode))
+                            <form method="POST" action="{{ route('currency.update') }}">
+                                @csrf
+                                <input type="hidden" name="currency" value="{{ $currencyCode }}">
+                                <button class="dropdown-item currency-switcher-option {{ $displayCurrency === $currencyCode ? 'active' : '' }}" type="submit">
+                                    <span>{{ $currencyMeta['flag'] }}</span><span><strong>{{ $currencyCode }}</strong><small>{{ $currencyMeta['country'] }}</small></span>
+                                    @if($displayCurrency === $currencyCode)<i class="bi bi-check2"></i>@endif
+                                </button>
+                            </form>
+                        @endforeach
+                        <a class="dropdown-item small" href="https://db-ip.com">IP geolocation by DB-IP</a>
+                    </div>
+                </div>
                 @auth
                     <a class="public-header-action" href="{{ route('account.bookings.index') }}"><i class="bi bi-person-circle"></i><span>Account</span></a>
                 @else

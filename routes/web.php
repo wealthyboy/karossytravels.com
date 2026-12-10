@@ -249,9 +249,9 @@ if ($crmDomain = config('crm.domain')) {
 
 Route::post('/currency', function (Request $request) {
     $supported = array_map('strtoupper', config('travel.currency.supported', ['NGN', 'USD']));
-    $validated = $request->validate(['currency' => ['required', Rule::in($supported)]]);
+    $validated = $request->validate(['currency' => ['required', Rule::in([...$supported, 'AUTO'])]]);
     $request->session()->put('display_currency', $validated['currency']);
-    if ($request->user()) {
+    if ($validated['currency'] !== 'AUTO' && $request->user()) {
         $request->user()->forceFill(['currency_code' => $validated['currency']])->save();
     }
 
