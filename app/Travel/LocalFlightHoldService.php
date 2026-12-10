@@ -13,13 +13,13 @@ use InvalidArgumentException;
 /** Saves a quote request in CRM without contacting an airline or reserving inventory. */
 final class LocalFlightHoldService
 {
-    public function create(TravelOffer $offer, Customer $customer, array $travelers, array $contact, ?int $ownerUserId = null): Order
+    public function create(TravelOffer $offer, Customer $customer, array $travelers, array $contact, ?int $ownerUserId = null, ?array $quotedPrice = null): Order
     {
         if ($offer->expires_at === null || $offer->expires_at->isPast() || $travelers === []) {
             throw new InvalidArgumentException('Choose a current flight offer and enter the travelers before saving a request.');
         }
 
-        return DB::transaction(function () use ($offer, $customer, $travelers, $contact, $ownerUserId): Order {
+        return DB::transaction(function () use ($offer, $customer, $travelers, $contact, $ownerUserId, $quotedPrice): Order {
             $order = Order::create([
                 'reference' => 'KAR-'.now()->format('ymd').'-'.Str::upper(Str::random(8)),
                 'user_id' => $ownerUserId,
@@ -27,10 +27,10 @@ final class LocalFlightHoldService
                 'channel' => 'consumer',
                 'status' => 'pending_payment',
                 'payment_mode' => 'hold',
-                'currency' => $offer->currency,
-                'subtotal_minor' => $offer->selling_total_minor,
+                'currency' => $quotedPrice['currency'] ?? $offer->currency,
+                'subtotal_minor' => $quotedPrice['total_minor'] ?? $offer->selling_total_minor,
                 'fees_minor' => 0,
-                'total_minor' => $offer->selling_total_minor,
+                'total_minor' => $quotedPrice['total_minor'] ?? $offer->selling_total_minor,
                 'customer' => $contact,
                 // Deadline and email cadence await the approved business rules.
                 'payment_due_at' => null,
@@ -51,6 +51,7 @@ final class LocalFlightHoldService
                     'itinerary' => $offer->itinerary,
                     'pricing' => [
                         'supplier_total_minor' => $offer->provider_total_minor,
+                        'supplier_currency' => $offer->currency,
                         'markup_minor' => $offer->markup_minor,
                         'markdown_minor' => $offer->markdown_minor,
                         'quoted_total_minor' => $offer->selling_total_minor,

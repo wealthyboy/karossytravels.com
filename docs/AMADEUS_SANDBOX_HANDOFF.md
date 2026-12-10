@@ -26,3 +26,17 @@ Web/mobile sandbox hold paths create local CRM requests without supplier reserva
 Targeted checks: 11 tests, 69 assertions passed, including markup and markdown, encrypted raw-offer persistence, revalidation, local checkout, payment blocking and handler recording. Broader existing frontend/invoice checks: 32 tests, one passenger-name display assertion failed (FrontendBookingFlowTest::test_customer_can_create_a_live_provider_booking_and_see_the_pnr); investigate before release. Test key/build artifacts were required in the isolated copy.
 
 Not deployed or pushed. Production Amadeus client, paid booking/reconciliation, ticket authority, reminder rules and visual QA remain outstanding.
+
+## Mobile booking and ticketing, 10 December 2026
+
+The mobile API uses the existing search, review, checkout and payment-status endpoints. `MOBILE_FLIGHT_PROVIDER=amadeus` selects Enterprise Amadeus for new app searches. `travel_api` selects the existing Sabre channel. Leaving this setting empty inherits `TRAVEL_PROVIDER`. A saved offer keeps its original supplier for repricing, reservations and ticketing. Website and hotel search continue to use `TRAVEL_PROVIDER`.
+
+- `POST /api/v1/flights/search` uses the existing IP-based default currency and shared pricing adjustments. The app can still submit its chosen currency.
+- `GET /api/v1/flights/offers/{offer}` reprices with the offer's supplier. For Amadeus online checkout, send this displayed total as `expected_total_minor`.
+- `POST /api/v1/flights/offers/{offer}/checkout` with `payment_method=hold` records a CRM request and Karossy reference, with `seat_reserved: false` and no supplier order. Reminder timing and payment links for these requests require separate business rules.
+- For online payment, confirmed Paystack payment claims the booking once through the webhook worker or app status check. It creates a PNR and assigns a CRM handler. The status endpoint uses `X-Checkout-Token` and returns `provider_locator`, `ticket_status` and issued `tickets`.
+- For an incomplete or uncertain issuance response, use the stored supplier order ID to check Amadeus for existing documents. The app does not automatically issue twice. An explicit authority denial keeps the paid booking and records the ticketing failure.
+
+Configure the production host, credentials, issuing office and booking contact address in the server environment. Keep `AMADEUS_PRODUCTION_SALES_ENABLED=false` until Amadeus confirms Flight Order Issue permission and approves the agency settlement method. The current request uses the supplier's CASH settlement option. The mobile payment webhook uses the Laravel queue worker, with the existing app payment status endpoint also able to complete the verified payment.
+
+Live Enterprise sandbox check on 10 December returned three search offers, repriced one, and retrieved the existing test order. One issuance request returned 9112 again. Automated checkout coverage verifies successful simulated ticket documents, preservation of the PNR after a ticketing rejection and no repeat issuance after an ambiguous failure. A real ticket and production office access still require supplier confirmation.

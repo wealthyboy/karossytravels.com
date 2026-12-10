@@ -30,6 +30,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(\App\Travel\Amadeus\SandboxClient::class, fn () => new \App\Travel\Amadeus\SandboxClient((array) config('amadeus')));
+        $this->app->singleton(\App\Travel\Amadeus\EnterpriseClient::class, fn () => new \App\Travel\Amadeus\EnterpriseClient((array) config('amadeus.production')));
         $this->app->singleton(TravelApiClient::class, fn (): TravelApiClient => new TravelApiClient(
             (array) config('services.travel.travel_api')
         ));
@@ -47,7 +48,9 @@ class AppServiceProvider extends ServiceProvider
         ));
 
         $this->app->bind(FlightProvider::class, function (): FlightProvider {
-            $provider = (string) config('services.travel.provider');
+            $provider = request()->routeIs('api.v1.flights.search') && config('services.travel.mobile_flight_provider')
+                ? (string) config('services.travel.mobile_flight_provider')
+                : (string) config('services.travel.provider');
 
             // Synthetic inventory exists only for local UI development. Failing
             // loudly in production is safer than presenting fabricated schedules
@@ -58,7 +61,11 @@ class AppServiceProvider extends ServiceProvider
 
             return match ($provider) {
                 'fake' => new FakeFlightProvider,
-                'amadeus_sandbox' => $this->app->make(\App\Travel\Providers\AmadeusSandboxFlightProvider::class),
+                'amadeus_sandbox' => $this->app->makeWith(\App\Travel\Providers\AmadeusFlightProvider::class, [
+                    'client' => $this->app->make(\App\Travel\Amadeus\SandboxClient::class),
+                    'provider' => 'amadeus_sandbox',
+                ]),
+                'amadeus' => $this->app->make(\App\Travel\Providers\AmadeusFlightProvider::class),
                 'travel_api' => $this->app->make(TravelApiFlightProvider::class),
                 default => throw new \InvalidArgumentException('Unsupported travel integration configured.'),
             };

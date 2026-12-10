@@ -146,6 +146,9 @@ final class FlightCheckoutController extends Controller
         if ($offer->provider === 'amadeus_sandbox') {
             return $this->failure($request, 'This is a sandbox flight. Online payment is unavailable; use Book on hold to save a test request.', route('checkout.travellers', $offer), 422, 'SANDBOX_PAYMENT_DISABLED');
         }
+        if ($offer->provider === 'amadeus') {
+            return $this->failure($request, 'This fare is available for online payment in the Karossy app.', route('checkout.travellers', $offer), 422, 'USE_MOBILE_CHECKOUT');
+        }
 
         $unresolvedPayment = CheckoutPaymentAttempt::query()
             ->where('travel_offer_id', $offer->id)
@@ -619,9 +622,9 @@ final class FlightCheckoutController extends Controller
 
     private function createHoldBooking(Request $request, TravelOffer $offer, array $checkout, array $validated, FlightRevalidationService $revalidation, AirOrderService $orders, CheckoutCustomerResolver $customerResolver, ExchangeRateService $rates, TravelLogger $travelLogger): JsonResponse|RedirectResponse
     {
-        if ($offer->provider === 'amadeus_sandbox') {
+        if (in_array($offer->provider, ['amadeus', 'amadeus_sandbox'], true)) {
             abort_unless(BookingHoldSetting::current()->enabled, 422, 'Book on hold is unavailable.');
-            abort_if(! empty($validated['addons']), 422, 'Add-ons are not available for sandbox requests.');
+            abort_if(! empty($validated['addons']), 422, 'Add-ons are unavailable for this hold request.');
             $customer = $customerResolver->transientCustomer((array) data_get($checkout, 'travellers.0', []), $checkout['contact']);
             $order = app(\App\Travel\LocalFlightHoldService::class)->create($offer, $customer, $checkout['travellers'], $checkout['contact'], $request->user()?->id);
             $request->session()->put("completed_orders.{$order->id}", true);

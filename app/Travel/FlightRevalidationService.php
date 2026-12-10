@@ -45,11 +45,14 @@ final class FlightRevalidationService
                 'validating_airline' => data_get($offer->fare_summary, 'validating_airline'),
                 'refundable' => (bool) data_get($offer->fare_summary, 'refundable', false),
             ];
-        } elseif ($offer->provider === 'amadeus_sandbox') {
+        } elseif (in_array($offer->provider, ['amadeus', 'amadeus_sandbox'], true)) {
             if (! is_array($offer->provider_payload)) {
                 throw new RuntimeException('The original Amadeus offer is unavailable. Please search again.');
             }
-            $response = app(\App\Travel\Amadeus\SandboxClient::class)->price($offer->provider_payload);
+            $client = $offer->provider === 'amadeus'
+                ? app(\App\Travel\Amadeus\EnterpriseClient::class)
+                : app(\App\Travel\Amadeus\SandboxClient::class);
+            $response = $client->price($offer->provider_payload);
             $raw = data_get($response, 'data.flightOffers.0');
             if (! is_array($raw)) {
                 throw new RuntimeException('Amadeus could not confirm this fare. Please search again.');

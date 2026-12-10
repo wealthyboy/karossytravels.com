@@ -26,6 +26,7 @@ return [
 
     'travel' => [
         'provider' => env('TRAVEL_PROVIDER', 'fake'),
+        'mobile_flight_provider' => env('MOBILE_FLIGHT_PROVIDER'),
         'travel_api' => [
             'environment' => env('TRAVEL_API_ENVIRONMENT', 'cert'),
             // `epr_v2` derives credentials from V1:EPR:PCC:DOMAIN and does not

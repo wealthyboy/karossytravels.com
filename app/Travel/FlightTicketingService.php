@@ -5,6 +5,7 @@ namespace App\Travel;
 use App\Models\Booking;
 use App\Models\Ticket;
 use App\Support\TravelLogger;
+use App\Travel\Amadeus\EnterpriseClient;
 use App\Travel\TravelApi\TravelApiClient;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -36,7 +37,7 @@ final class FlightTicketingService
             return $issued;
         }
 
-        $lock = Cache::lock('flight-ticketing:'.$booking->getKey(), 60);
+        $lock = Cache::lock('flight-ticketing:'.$booking->getKey(), 180);
 
         try {
             return $lock->block(8, function () use ($booking): Collection {
@@ -52,7 +53,11 @@ final class FlightTicketingService
                     return $this->issueFakeTickets($booking);
                 }
 
-                return $this->issueProviderTickets($booking);
+                return match ($booking->provider) {
+                    'amadeus' => $this->issueAmadeusTickets($booking),
+                    'amadeus_sandbox' => throw new RuntimeException('Sandbox bookings cannot be ticketed through paid checkout.'),
+                    default => $this->issueProviderTickets($booking),
+                };
             });
         } catch (Throwable $exception) {
             if ($exception instanceof RuntimeException) {
@@ -69,7 +74,7 @@ final class FlightTicketingService
      */
     public function issueAfterPayment(Booking $booking): bool
     {
-        if (! (bool) config('services.travel.travel_api.auto_ticket_paid_bookings', true)) {
+        if ($booking->provider !== 'amadeus' && ! (bool) config('services.travel.travel_api.auto_ticket_paid_bookings', true)) {
             return false;
         }
 
@@ -225,6 +230,93 @@ final class FlightTicketingService
 
             throw new RuntimeException($message, 0, $exception);
         }
+    }
+
+    private function issueAmadeusTickets(Booking $booking): Collection
+    {
+        $startedAt = microtime(true);
+        $order = data_get($booking->details, 'provider_response.data', []);
+        $orderId = $order['id'] ?? '';
+        $passengers = collect($order['travelers'] ?? [])->keyBy('id');
+        $placeholder = $this->pendingTicket($booking);
+        $summary = ['booking_id' => $booking->id, 'provider_locator' => $booking->provider_locator];
+
+        try {
+            if (! is_string($orderId) || $orderId === '' || $passengers->isEmpty()) {
+                throw new RuntimeException('The Amadeus order identifiers are missing.');
+            }
+            $client = app(EnterpriseClient::class);
+            $existingTickets = $order['tickets'] ?? [];
+            $documents = $this->amadeusDocuments($existingTickets, $passengers);
+            if ($documents->isEmpty()) {
+                $current = $client->getOrder($orderId);
+                $existingTickets = [...$existingTickets, ...(array) data_get($current, 'data.tickets', [])];
+                $documents = $this->amadeusDocuments($existingTickets, $passengers);
+            }
+            if ($documents->isEmpty()) {
+                if (collect($existingTickets)->contains('documentType', 'ETICKET')) {
+                    throw new RuntimeException('The Amadeus order already has an e-ticket document that requires review.');
+                }
+                if (! config('amadeus.production.sales_enabled')) {
+                    throw new RuntimeException('Amadeus ticket issuance is disabled.');
+                }
+                DB::transaction(function () use ($booking): void {
+                    $locked = Booking::query()->lockForUpdate()->findOrFail($booking->id);
+                    if (data_get($locked->details, 'amadeus_issuance_requested_at')) {
+                        throw new RuntimeException('Amadeus issuance was already requested. Confirm the result with Amadeus before attempting it again.');
+                    }
+                    $locked->update(['details' => [...$locked->details, 'amadeus_issuance_requested_at' => now()->toIso8601String()]]);
+                });
+                try {
+                    $response = $client->issueOrder($orderId);
+                } catch (RuntimeException $exception) {
+                    if ($exception->getCode() === 9112) {
+                        $booking->refresh();
+                        $booking->update(['details' => [...$booking->details, 'amadeus_issuance_requested_at' => null]]);
+                    }
+                    throw $exception;
+                }
+                $documents = $this->amadeusDocuments(data_get($response, 'data.tickets', []), $passengers);
+                if ($documents->isEmpty()) {
+                    $current = $client->getOrder($orderId);
+                    $documents = $this->amadeusDocuments(data_get($current, 'data.tickets', []), $passengers);
+                }
+            }
+            if ($documents->pluck('traveler_id')->unique()->count() !== $passengers->count()) {
+                throw new RuntimeException('Amadeus has not confirmed an e-ticket for every traveller. The booking requires review.');
+            }
+
+            $tickets = $this->persistIssuedTickets($booking, $documents, $placeholder);
+            $this->logSuccess($booking, $summary, $tickets, $startedAt);
+
+            return $tickets;
+        } catch (Throwable $exception) {
+            $placeholder->update(['status' => 'failed', 'last_error' => str($exception->getMessage())->limit(3000)->toString()]);
+            $this->travelLogger->record('flight', 'ticketing', $booking->provider, $summary, [], [
+                'status' => 'failed', 'order_id' => $booking->order_id, 'error_message' => $exception->getMessage(),
+            ]);
+            throw $exception;
+        }
+    }
+
+    private function amadeusDocuments(array $tickets, Collection $passengers): Collection
+    {
+        return collect($tickets)->filter(fn ($ticket) =>
+            ($ticket['documentType'] ?? null) === 'ETICKET'
+            && in_array($ticket['documentStatus'] ?? null, ['ISSUED', 'ORIGINAL'], true)
+            && $passengers->has($ticket['travelerId'] ?? '')
+            && $this->normalizedTicketNumber($ticket['documentNumber'] ?? null) !== null
+        )->map(function (array $ticket) use ($passengers): array {
+            $travelerId = (string) $ticket['travelerId'];
+            $name = $passengers->get($travelerId)['name'] ?? [];
+
+            return [
+                'number' => $this->normalizedTicketNumber($ticket['documentNumber']),
+                'traveler_id' => $travelerId,
+                'passenger_reference' => trim(($name['firstName'] ?? '').' '.($name['lastName'] ?? '')),
+                'issued_at' => null,
+            ];
+        })->unique('number')->values();
     }
 
     private function pendingTicket(Booking $booking): Ticket
@@ -477,7 +569,7 @@ final class FlightTicketingService
         $travellers = collect($booking->travellers ?? [])->values();
 
         return DB::transaction(function () use ($booking, $documents, $placeholder, $travellers): Collection {
-            $tickets = $documents->values()->map(function (array $document, int $index) use ($booking, $travellers): Ticket {
+            $tickets = $documents->values()->map(function (array $document, int $index) use ($booking, $travellers, $placeholder): Ticket {
                 $traveller = $travellers->get($index);
                 $traveller = is_array($traveller) ? $traveller : [];
                 $passenger = $document['passenger_reference'] ?: $this->passengerReference($traveller, $index);

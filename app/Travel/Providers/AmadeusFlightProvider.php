@@ -2,18 +2,23 @@
 
 namespace App\Travel\Providers;
 
+use App\Travel\Amadeus\EnterpriseClient;
 use App\Travel\Amadeus\OfferMapper;
-use App\Travel\Amadeus\SandboxClient;
 use App\Travel\Amadeus\SearchRequestBuilder;
 use App\Travel\Contracts\FlightProvider;
 
-final class AmadeusSandboxFlightProvider implements FlightProvider
+final class AmadeusFlightProvider implements FlightProvider
 {
-    public function __construct(private readonly SandboxClient $client, private readonly SearchRequestBuilder $builder, private readonly OfferMapper $mapper) {}
+    public function __construct(
+        private readonly EnterpriseClient $client,
+        private readonly SearchRequestBuilder $builder,
+        private readonly OfferMapper $mapper,
+        private readonly string $provider = 'amadeus',
+    ) {}
 
     public function name(): string
     {
-        return 'amadeus_sandbox';
+        return $this->provider;
     }
 
     public function search(array $criteria): array
