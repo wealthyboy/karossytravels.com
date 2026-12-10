@@ -42,7 +42,12 @@
   <div class="crm-live-call-copy"><div class="crm-live-call-title-row"><span class="crm-card-kicker">Call desk</span><span class="crm-softphone-status" data-softphone-status>Connecting phone…</span></div><h2 data-softphone-title>Connecting your phone</h2><p data-softphone-description>Your phone connects automatically. You can receive calls on any CRM page.</p><div class="crm-live-call-caller" data-softphone-caller-wrap hidden><span class="crm-live-call-caller-icon"><i class="bi bi-person-fill"></i></span><span><small>Incoming caller</small><strong data-softphone-caller>Unknown caller</strong></span></div><div class="crm-live-call-actions" data-softphone-actions hidden><button type="button" class="crm-call-action crm-call-answer" data-softphone-answer><i class="bi bi-telephone-inbound-fill"></i><span>Answer call</span></button><button type="button" class="crm-call-action crm-call-decline" data-softphone-decline><i class="bi bi-telephone-x-fill"></i><span>Decline</span></button></div></div>
 </article>
         <article class="crm-card crm-queue-card">
-            <div class="crm-card-heading"><div><span class="crm-card-kicker">Queues</span><h2>Live queue activity</h2></div><button type="button" class="crm-text-button">Manage queues <i class="bi bi-arrow-up-right"></i></button></div>
+            <div class="crm-card-heading">
+                <div><span class="crm-card-kicker">Queues</span><h2>Live queue activity</h2></div>
+                @if($canManageDepartments)
+                    <a href="#call-departments" class="crm-text-button">Manage departments <i class="bi bi-arrow-down"></i></a>
+                @endif
+            </div>
             <div class="crm-queue-list">
                 @foreach($queues as $queue)
                     <div class="crm-queue-row"><span class="crm-queue-icon {{ ['sales-enquiries' => 'blue', 'booking-support' => 'green', 'customer-care' => 'violet'][$queue->slug] ?? 'blue' }}"><i class="bi {{ $queue->slug === 'booking-support' ? 'bi-calendar2-check' : ($queue->slug === 'customer-care' ? 'bi-heart' : 'bi-graph-up-arrow') }}"></i></span><div><strong>{{ $queue->name }}</strong><small>{{ $queue->department }} queue</small></div><span class="crm-queue-status"><i></i>{{ $queue->waiting_calls_count }} waiting</span><button type="button" aria-label="Open {{ $queue->name }}"><i class="bi bi-chevron-right"></i></button></div>
@@ -58,6 +63,35 @@
         <div class="crm-agent-note"><i class="bi bi-info-circle"></i><p>Set Available and keep this Calls page open. Phone ready confirms your line is connected.</p></div>
     </article>
 </section>
+
+@if($canManageDepartments)
+    <section id="call-departments" class="crm-card p-4 mb-3">
+        <div class="crm-card-heading"><h2>Department transfers</h2></div>
+        <p>Choose which staff can receive transfers for each department. Available staff receive calls when their CRM phone is connected.</p>
+        @if($departmentStaff->isEmpty())
+            <p>No staff have a call extension enabled.</p>
+        @else
+            <div class="row g-3">
+                @foreach($queues->where('is_active', true)->whereNotNull('department') as $queue)
+                    <form class="col-12 col-md-4" method="POST" action="{{ route('crm.calls.departments.update', $queue) }}">
+                        @csrf
+                        @method('PUT')
+                        <fieldset>
+                            <legend class="fs-6 fw-bold">{{ $queue->department }}</legend>
+                            @foreach($departmentStaff as $staffPhone)
+                                <label class="d-flex align-items-center gap-2 mb-2">
+                                    <input class="form-check-input m-0" type="checkbox" name="staff[]" value="{{ $staffPhone->user_id }}" @checked($queue->agents->contains('id', $staffPhone->user_id))>
+                                    {{ $staffPhone->user->name }} · {{ $staffPhone->extension }}
+                                </label>
+                            @endforeach
+                            <button type="submit" class="crm-button mt-2">Save {{ $queue->department }}</button>
+                        </fieldset>
+                    </form>
+                @endforeach
+            </div>
+        @endif
+    </section>
+@endif
 
 <section class="crm-card crm-call-history-card">
     <div class="crm-card-heading"><div><span class="crm-card-kicker">Call log</span><h2>Recent calls</h2></div><div class="crm-history-actions"><button type="button"><i class="bi bi-funnel"></i>Filter</button><a href="#" class="crm-text-button">View all <i class="bi bi-arrow-right"></i></a></div></div>

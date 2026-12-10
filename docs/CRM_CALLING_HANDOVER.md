@@ -46,6 +46,8 @@ Hold uses SIP re-INVITE, waits for server acceptance, mutes microphone appropria
 
 Transfer > select an available colleague > Transfer now sends SIP REFER. Original caller remains until final successful NOTIFY; REFER acceptance alone is not success. Consult first holds the customer and creates a separate staff call. Complete transfer uses an attended REFER with Replaces. Back to customer ends consultation and resumes original customer. Failed transfer must keep the original call usable.
 
+For department transfers, a manager assigns staff under Calls → Manage departments. During a call, choose Transfer → Transfer to department → Call department. The CRM checks for signed-in members with an available, connected phone. It holds the caller with music, tries eligible members in order if a colleague does not answer, and enables Complete transfer once a colleague picks up. With no available members, the customer remains on the original call. These assignments apply to transfers. The main inbound Asterisk queue still draws from all eligible staff.
+
 Live change outside Git on 7 December: both [karossy-from-agent] and [karossy-inbound] have the following pattern before generic outbound rules:
 
     exten => _100[1-4],1,NoOp(Karossy internal staff call)
@@ -101,7 +103,7 @@ Confirm which device/account is ringing. In the OUTER document inspect data-phon
 2. Caller A rings and staff A answers; verify audio both ways and popup controls.
 3. Keep A connected. Caller B calls; staff B must ring, see popup and answer with independent audio. Check queue members/contact states if it fails; also verify provider allows two concurrent inbound channels.
 4. Navigate staff A to another CRM page; keep audio and controls. Hold, hear music as customer, resume.
-5. End B, then test A direct transfer to free B. Repeat consult-first, cancel consultation, then complete attended transfer.
+5. End B, then test A direct transfer to free B. Repeat consult-first, cancel consultation, then complete attended transfer. Assign B to a department and repeat using Call department. Verify B can speak to the original caller after the transfer.
 6. Check caller hangup, agent hangup, decline, busy/offline exclusion and queue waiting. Ensure zero orphan channels afterward and sensible CRM call records.
 
 ## Instructions for the next ChatGPT

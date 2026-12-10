@@ -1,7 +1,7 @@
 <?php
 namespace Tests\Feature;
 
-use App\Models\{User, Role, Permission, CallCenterExtension, CrmTask};
+use App\Models\{User, Role, Permission, CallCenterExtension, CallCenterQueue, CrmTask};
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -102,10 +102,12 @@ final class CrmStaffRoutingTest extends TestCase
     {
         $one = $this->agent('1002');
         $this->agent('1003', 'away');
+        $two = $this->agent('1004');
         $this->assertNotSame(str_repeat('a', 48), $one->callExtension->getRawOriginal('sip_password'));
         \Illuminate\Support\Facades\Artisan::call('telephony:queue-config');
         $output=\Illuminate\Support\Facades\Artisan::output();
         foreach (['PJSIP/1002,0,Agent '.$one->id.',PJSIP/1002','ringinuse=no','autofill=yes','leavewhenempty=paused,invalid,unavailable'] as $setting) $this->assertStringContainsString($setting,$output);
+        $this->assertStringContainsString('PJSIP/1004,0,Agent '.$two->id.',PJSIP/1004', $output);
         $this->assertStringNotContainsString('PJSIP/1003',$output);
     }
     public function test_phone_heartbeat_rejects_another_login_and_records_current_connection(): void
@@ -121,5 +123,46 @@ final class CrmStaffRoutingTest extends TestCase
         $this->getJson('/crm/calls/transfer-agents')->assertJsonFragment(['extension'=>'1003','state'=>'available','available'=>true]);
         $two->callExtension->update(['settings'=>['phone_connected'=>true,'phone_seen_at'=>now()->subMinutes(2)->toIso8601String()]]);
         $this->artisan('telephony:queue-config')->doesntExpectOutputToContain('PJSIP/1003')->assertSuccessful();
+    }
+
+    public function test_department_transfer_lists_only_free_signed_in_members_of_that_department(): void
+    {
+        $caller = $this->agent('1001');
+        $free = $this->agent('1002');
+        $busy = $this->agent('1003');
+        $offline = $this->agent('1004');
+        $this->agent('1005');
+        $disabled = $this->agent('1006');
+
+        $this->actingAs($caller)->getJson('/crm/calls/transfer-agents?include_departments=1')
+            ->assertOk()->assertJsonPath('departments.0.department', 'Operations');
+        $department = CallCenterQueue::where('department', 'Operations')->firstOrFail();
+        $department->agents()->attach([$caller->id, $free->id, $busy->id, $offline->id]);
+        $department->agents()->attach($disabled->id, ['is_active' => false]);
+        $busy->callExtension->update(['settings' => [...$busy->callExtension->settings, 'phone_busy' => true]]);
+        $offline->staffSessions()->update(['ended_at' => now()]);
+
+        $this->getJson('/crm/calls/transfer-agents?department='.$department->id)->assertOk()
+            ->assertJsonCount(1)->assertJsonPath('0.extension', '1002');
+    }
+
+    public function test_department_membership_can_be_changed_only_by_a_manager(): void
+    {
+        $manager = $this->agent('1001');
+        $agent = $this->agent('1002');
+        $this->actingAs($agent)->get('/crm/calls')->assertOk()->assertDontSee('Manage departments');
+        $department = CallCenterQueue::where('department', 'Sales')->firstOrFail();
+        $url = '/crm/calls/departments/'.$department->id;
+        $this->putJson($url, ['staff' => [$agent->id]])->assertForbidden();
+
+        $manager->roles()->attach(Role::firstOrCreate(['name' => 'super-admin'], ['label' => 'Owner']));
+        $this->actingAs($manager)->get('/crm/calls')->assertOk()->assertSee('Manage departments');
+        $customer = User::factory()->create();
+        $this->putJson($url, ['staff' => [$customer->id]])->assertUnprocessable();
+        $this->put($url, ['staff' => [$agent->id]])->assertRedirect();
+        $this->assertTrue($department->agents()->whereKey($agent->id)->exists());
+        $this->get('/crm/calls')->assertOk()->assertSee('Save Sales');
+        $this->put($url, [])->assertRedirect();
+        $this->assertFalse($department->agents()->exists());
     }
 }

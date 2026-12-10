@@ -8,8 +8,11 @@ use App\Models\CallCenterExtension;
 use App\Models\CallCenterQueue;
 use App\Models\Customer;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 final class CallCenterController extends Controller
 {
@@ -20,10 +23,17 @@ final class CallCenterController extends Controller
         $todayCalls = CallCenterCall::query()->whereDate('started_at', today());
         $answered = (clone $todayCalls)->whereIn('status', ['answered', 'completed'])->count();
         $total = (clone $todayCalls)->count();
+        $canManageDepartments = $request->user()->hasPermission('team.manage');
 
         return view('crm.calls.index', [
             'extension' => $extension,
-            'queues' => CallCenterQueue::query()->withCount(['calls as waiting_calls_count' => fn ($query) => $query->where('status', 'queued')])->orderBy('name')->get(),
+            'queues' => CallCenterQueue::query()
+                ->when($canManageDepartments, fn ($query) => $query->with(['agents' => fn ($agents) => $agents->wherePivot('is_active', true)]))
+                ->withCount(['calls as waiting_calls_count' => fn ($query) => $query->where('status', 'queued')])->orderBy('name')->get(),
+            'departmentStaff' => $canManageDepartments ? $this->staffExtensions()->get()->filter(
+                fn (CallCenterExtension $extension) => preg_match('/^[0-9]{4,6}$/D', $extension->extension)
+            )->sortBy('user.name') : collect(),
+            'canManageDepartments' => $canManageDepartments,
             'todayCallCount' => $total,
             'waitingCount' => CallCenterCall::query()->where('status', 'queued')->count(),
             'answeredRate' => $total ? round(($answered / $total) * 100) : null,
@@ -72,8 +82,17 @@ final class CallCenterController extends Controller
     public function transferAgents(Request $request)
     {
         abort_unless($request->user()->isAdmin() && $request->user()->status === 'active', 403);
-        return response()->json(CallCenterExtension::with('user')->where('user_id', '!=', $request->user()->id)
-            ->where('can_receive_calls', true)->whereHas('user', fn ($q) => $q->where('status', 'active')->where('account_type', 'admin'))
+        $data = $request->validate(['department' => ['sometimes', 'required', 'uuid']]);
+        $department = $data['department'] ?? null;
+        $agents = $this->staffExtensions()->where('user_id', '!=', $request->user()->id)
+            ->when($department, fn ($query) => $query
+                ->whereHas('user.callCenterQueues', fn ($queues) => $queues
+                    ->where('call_center_queues.id', $department)
+                    ->where('call_center_queues.is_active', true)
+                    ->where('call_center_queue_user.is_active', true))
+                ->whereHas('user.staffSessions', fn ($sessions) => $sessions
+                    ->whereNull('ended_at')->where('last_seen_at', '>=', now()->subSeconds(90))))
+            ->orderBy('extension')
             ->get()->filter(fn ($extension) => preg_match('/^[0-9]{4,6}$/D', $extension->extension))
             ->map(function ($extension) {
                 $settings = $extension->settings ?? [];
@@ -81,7 +100,46 @@ final class CallCenterController extends Controller
                 return ['name' => $extension->user->name, 'extension' => $extension->extension,
                     'state' => !$online ? 'offline' : (($settings['phone_busy'] ?? false) ? 'busy' : $extension->status),
                     'available' => $online && !($settings['phone_busy'] ?? false) && $extension->status === 'available'];
-            })->values());
+            });
+
+        if ($department) {
+            return response()->json($agents->where('available', true)->values());
+        }
+        if ($request->boolean('include_departments')) {
+            $this->ensureQueues();
+            $departments = CallCenterQueue::query()->where('is_active', true)->whereNotNull('department')
+                ->orderBy('department')->get(['id', 'department']);
+
+            return response()->json(['agents' => $agents->values(), 'departments' => $departments]);
+        }
+
+        return response()->json($agents->values());
+    }
+
+    public function updateDepartment(Request $request, CallCenterQueue $queue): RedirectResponse
+    {
+        abort_unless($request->user()->isAdmin() && $request->user()->status === 'active', 403);
+        abort_unless($queue->is_active && $queue->department, 404);
+        $staff = $this->staffExtensions()->without('user')->get(['user_id', 'extension'])->filter(
+            fn (CallCenterExtension $extension) => preg_match('/^[0-9]{4,6}$/D', $extension->extension)
+        )->pluck('user_id');
+        $data = $request->validate([
+            'staff' => ['sometimes', 'array'],
+            'staff.*' => ['required', 'integer', 'distinct', Rule::in($staff)],
+        ]);
+
+        DB::transaction(function () use ($queue, $data) {
+            $locked = CallCenterQueue::query()->lockForUpdate()->findOrFail($queue->id);
+            $locked->agents()->syncWithPivotValues($data['staff'] ?? [], ['is_active' => true]);
+        });
+
+        return redirect()->to(route('crm.calls.index').'#call-departments')->with('success', 'Department staff updated.');
+    }
+
+    private function staffExtensions(): Builder
+    {
+        return CallCenterExtension::query()->with('user')->where('can_receive_calls', true)
+            ->whereHas('user', fn ($query) => $query->where('status', 'active')->where('account_type', 'admin'));
     }
 
     public function store(Request $request): RedirectResponse

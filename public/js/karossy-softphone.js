@@ -11,9 +11,11 @@ import * as SIP from 'https://cdn.jsdelivr.net/npm/sip.js@0.21.2/lib/index.js';
   const updateToast = () => {
     if (!toast) return;
     const ringing = isRinging();
-    document.querySelector('[data-transfer-direct]')?.toggleAttribute?.('disabled', transferPending || !!consultation);
-    document.querySelector('[data-transfer-consult]')?.toggleAttribute?.('disabled', transferPending || !!consultation);
-    document.querySelector('[data-transfer-cancel]')?.toggleAttribute?.('disabled', transferPending);
+    const transferBusy = transferPending || holdPending || !!departmentLookup;
+    document.querySelector('[data-transfer-direct]')?.toggleAttribute?.('disabled', transferBusy || !!consultation);
+    document.querySelector('[data-transfer-consult]')?.toggleAttribute?.('disabled', transferBusy || !!consultation);
+    document.querySelector('[data-transfer-department-call]')?.toggleAttribute?.('disabled', transferBusy || !!consultation || !departmentSelect?.value);
+    document.querySelector('[data-transfer-cancel]')?.toggleAttribute?.('disabled', transferBusy);
     document.querySelector('[data-transfer-complete]')?.toggleAttribute?.('disabled', transferPending);
     const visible = !!session || !connected;
     toast.hidden = !visible;
@@ -27,10 +29,10 @@ import * as SIP from 'https://cdn.jsdelivr.net/npm/sip.js@0.21.2/lib/index.js';
     }
     toast.querySelector('[data-phone-heading]').textContent = !session ? 'Phone connection' : (ringing ? 'Incoming call' : (held ? 'Customer on hold' : 'Call in progress'));
     const transferButton = toast.querySelector('[data-global-transfer]');
-    if (transferButton) { transferButton.hidden = session?.state !== SIP.SessionState.Established; transferButton.disabled = transferPending || !!consultation; }
+    if (transferButton) { transferButton.hidden = session?.state !== SIP.SessionState.Established; transferButton.disabled = transferBusy || !!consultation; }
     const holdButton = toast.querySelector('[data-global-hold]');
     holdButton.hidden = session?.state !== SIP.SessionState.Established;
-    holdButton.disabled = holdPending || !!consultation || transferPending;
+    holdButton.disabled = transferBusy || !!consultation;
     holdButton.textContent = holdPending ? (held ? 'Resuming…' : 'Holding…') : (held ? 'Resume' : 'Hold');
     holdButton.setAttribute('aria-pressed', String(held));
     toast.querySelector('[data-global-answer]').hidden = !ringing;
@@ -59,9 +61,11 @@ import * as SIP from 'https://cdn.jsdelivr.net/npm/sip.js@0.21.2/lib/index.js';
   let remoteAudio;
   let consultation;
   let transferPending = false;
+  let departmentLookup;
   let transferTimer;
   let identityChanged = false;
   const transferPanel = document.querySelector('[data-transfer-panel]');
+  const departmentSelect = document.querySelector('[data-transfer-department]');
   const transferStatus = (text) => { const node = document.querySelector('[data-transfer-status]'); if (node) node.textContent = text; };
   const heartbeat = async () => {
     if (!config.heartbeatUrl || identityChanged) return;
@@ -177,8 +181,10 @@ import * as SIP from 'https://cdn.jsdelivr.net/npm/sip.js@0.21.2/lib/index.js';
     stopRing();
     const consult = consultation; consultation = undefined;
     if (consult) { if (consult.state === SIP.SessionState.Established) consult.bye().catch(() => {}); else if (consult.state !== SIP.SessionState.Terminated) consult.cancel().catch(() => {}); }
-    transferPending = false; clearTimeout(transferTimer);
+    transferPending = false; departmentLookup = undefined; clearTimeout(transferTimer);
     if (transferPanel) transferPanel.hidden = true;
+    const complete = document.querySelector('[data-transfer-complete]');
+    if (complete) complete.hidden = true;
     session = undefined;
     decliningSession = undefined;
     held = false;
@@ -415,7 +421,7 @@ import * as SIP from 'https://cdn.jsdelivr.net/npm/sip.js@0.21.2/lib/index.js';
     }
   };
   const cancelConsult = async () => {
-    if (transferPending) return;
+    if (transferPending || holdPending || departmentLookup) return;
     const active = consultation; consultation = undefined;
     if (active) {
       try { if (active.state === SIP.SessionState.Established) await active.bye(); else if (active.state !== SIP.SessionState.Terminated) await active.cancel(); } catch (_) {}
@@ -429,13 +435,18 @@ import * as SIP from 'https://cdn.jsdelivr.net/npm/sip.js@0.21.2/lib/index.js';
     const customer = session;
     if (!customer || customer.state !== SIP.SessionState.Established || transferPending) return;
     transferPending = true; updateToast(); transferStatus('Transferring… Keep this page open.');
-    const failed = (message) => { clearTimeout(transferTimer); transferPending = false; updateToast(); transferStatus(message || 'Transfer failed. Your customer call is still connected.'); };
+    const failed = (message) => {
+      if (session !== customer) return;
+      clearTimeout(transferTimer); transferPending = false; updateToast();
+      transferStatus(message || 'Transfer failed. Your customer call is still connected.');
+    };
     transferTimer = setTimeout(() => failed('Transfer result not confirmed. Check with the receiving agent before ending the call.'), 45000);
     try {
       await customer.refer(target, {
         requestDelegate: {onReject: () => failed()},
         onNotify: (notification) => {
           notification.accept().catch(() => {});
+          if (session !== customer) return;
           const code = Number((notification.request.body || '').match(/SIP\/2\.0\s+(\d{3})/)?.[1]);
           if (code >= 200 && code < 300) {
             clearTimeout(transferTimer); transferStatus('Transfer completed.');
@@ -450,36 +461,113 @@ import * as SIP from 'https://cdn.jsdelivr.net/npm/sip.js@0.21.2/lib/index.js';
   const selectedAgent = () => document.querySelector('[data-transfer-agent]')?.value;
   const loadAgents = async () => {
     if (!transferPanel || !config.agentsUrl) return;
+    const customer = session;
     transferPanel.hidden = false; transferStatus('Loading connected staff…');
+    const select = document.querySelector('[data-transfer-agent]');
+    select.replaceChildren();
+    departmentSelect?.replaceChildren();
+    updateToast();
     try {
-      const response = await fetch(config.agentsUrl, {credentials:'same-origin', headers:{Accept:'application/json'}});
+      const url = new URL(config.agentsUrl, window.location.href);
+      url.searchParams.set('include_departments', '1');
+      const response = await fetch(url, {credentials:'same-origin', headers:{Accept:'application/json'}});
       if (!response.ok) throw new Error();
-      const agents = await response.json(), select = document.querySelector('[data-transfer-agent]'); select.replaceChildren();
+      const { agents, departments } = await response.json();
+      if (session !== customer || transferPanel.hidden) return;
       agents.forEach(agent => { const option = document.createElement('option'); option.value = agent.extension; option.textContent = agent.name+' · '+agent.extension+' · '+agent.state; option.disabled = !agent.available; select.append(option); });
       const first = [...select.options].find(option => !option.disabled); select.value = first?.value || '';
-      transferStatus(first ? 'Transfer directly or speak to your colleague first.' : 'No other connected, available agents. Ask a colleague to connect their phone.');
+      if (departmentSelect) {
+        const placeholder = document.createElement('option');
+        placeholder.value = '';
+        placeholder.textContent = 'Choose a department';
+        departmentSelect.append(placeholder);
+        for (const department of departments) {
+          const option = document.createElement('option');
+          option.value = department.id;
+          option.textContent = department.department;
+          departmentSelect.append(option);
+        }
+      }
+      updateToast();
+      transferStatus(first ? '' : 'No other connected, available staff.');
     } catch (_) { transferStatus('Could not load staff. Try again.'); }
   };
   document.querySelector('[data-global-transfer]')?.addEventListener('click', loadAgents);
   document.querySelector('[data-transfer-cancel]')?.addEventListener('click', cancelConsult);
   document.querySelector('[data-transfer-direct]')?.addEventListener('click', () => {
-    const extension = selectedAgent(); if (!extension || consultation || !/^[0-9]{4,6}$/.test(extension)) return;
+    const extension = selectedAgent();
+    if (!extension || consultation || holdPending || departmentLookup || !/^[0-9]{4,6}$/.test(extension)) return;
     sendTransfer(SIP.UserAgent.makeURI('sip:'+extension+'@'+config.domain));
   });
-  document.querySelector('[data-transfer-consult]')?.addEventListener('click', async () => {
-    const extension = selectedAgent(), customer = session;
-    if (!extension || !/^[0-9]{4,6}$/.test(extension) || consultation || !customer || holdPending || transferPending) return;
+  const consultStaff = async (staff, customer) => {
+    if (session !== customer || customer?.state !== SIP.SessionState.Established || consultation || holdPending || transferPending || departmentLookup) return;
     if (!held && !(await toggleHold())) { transferStatus('Could not hold the customer. Consultation was not started.'); return; }
     if (session !== customer) return;
+    const [colleague, ...remaining] = staff;
+    const { extension, name } = colleague;
     const consult = new SIP.Inviter(userAgent, SIP.UserAgent.makeURI('sip:'+extension+'@'+config.domain), {sessionDescriptionHandlerOptions:{constraints:{audio:true,video:false}}});
-    consultation = consult; updateToast(); heartbeat(); transferStatus('Calling colleague… Customer is on hold with music.');
-    document.querySelector('[data-transfer-complete]').hidden = true;
+    const complete = document.querySelector('[data-transfer-complete]');
+    let answered = false;
+    consultation = consult;
+    complete.hidden = true;
+    updateToast();
+    heartbeat();
+    transferStatus(`Calling ${name}… Customer is on hold with music.`);
+    const disconnected = () => {
+      if (consultation !== consult) return;
+      consultation = undefined;
+      complete.hidden = true;
+      if (!answered && remaining.length && !transferPending) {
+        consultStaff(remaining, customer);
+        return;
+      }
+      transferStatus(answered ? 'Colleague call ended. Return to the customer or try another transfer.' : 'No answer. Return to the customer or try another transfer.');
+      updateToast();
+      heartbeat();
+    };
     consult.stateChange.addListener(state => {
       if (consultation !== consult) return;
-      if (state === SIP.SessionState.Established) {connectAudio(consult); transferStatus('Speak to your colleague, then complete transfer or return to the customer.'); document.querySelector('[data-transfer-complete]').hidden = false;}
-      if (state === SIP.SessionState.Terminated) {consultation = undefined; document.querySelector('[data-transfer-complete]').hidden = true; transferStatus('Colleague call ended. Return to the customer or try another agent.'); updateToast(); heartbeat();}
+      if (state === SIP.SessionState.Established) {
+        answered = true;
+        connectAudio(consult);
+        transferStatus('Speak to your colleague, then complete transfer or return to the customer.');
+        complete.hidden = false;
+      }
+      if (state === SIP.SessionState.Terminated) disconnected();
     });
-    try {await consult.invite();} catch (_) {consultation = undefined; transferStatus('Colleague call failed. Return to the customer.'); updateToast(); heartbeat();}
+    try { await consult.invite(); } catch (_) { disconnected(); }
+  };
+  document.querySelector('[data-transfer-consult]')?.addEventListener('click', () => {
+    const extension = selectedAgent();
+    if (!extension || !/^[0-9]{4,6}$/.test(extension)) return;
+    return consultStaff([{ extension, name: 'your colleague' }], session);
+  });
+  departmentSelect?.addEventListener('change', updateToast);
+  document.querySelector('[data-transfer-department-call]')?.addEventListener('click', async () => {
+    const customer = session, department = departmentSelect?.value;
+    if (!department || customer?.state !== SIP.SessionState.Established || consultation || holdPending || transferPending || departmentLookup) return;
+    departmentLookup = customer;
+    updateToast();
+    transferStatus('Checking department availability…');
+    let staff;
+    try {
+      const url = new URL(config.agentsUrl, window.location.href);
+      url.searchParams.set('department', department);
+      const response = await fetch(url, {credentials:'same-origin', headers:{Accept:'application/json'}});
+      if (!response.ok) throw new Error();
+      staff = (await response.json()).filter(person => person.available && /^[0-9]{4,6}$/.test(person.extension));
+    } catch (_) {
+      if (session === customer) transferStatus('Could not check department availability. Try again.');
+      return;
+    } finally {
+      if (departmentLookup === customer) {
+        departmentLookup = undefined;
+        updateToast();
+      }
+    }
+    if (session !== customer) return;
+    if (staff.length) return consultStaff(staff, customer);
+    transferStatus(held ? 'Nobody is available in this department. Resume to return to the customer.' : 'Nobody is available in this department. You are still connected to the customer.');
   });
   document.querySelector('[data-transfer-complete]')?.addEventListener('click', () => {
     if (consultation?.state === SIP.SessionState.Established) sendTransfer(consultation);

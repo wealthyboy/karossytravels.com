@@ -4,22 +4,22 @@ import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 const source = readFileSync(new URL('../../public/js/karossy-softphone.js', import.meta.url), 'utf8').replace(/^import .*;\n/, '');
 function node() { return {hidden:false,textContent:'',setAttribute(k,v){this[k]=v;},dataset:{},handlers:{},addEventListener(k,f){this.handlers[k]=f;},querySelector(s){return this.children?.[s] || null;}}; }
-function setup(child = false, AudioContext, declineRequest) {
-  const toast=node(); toast.children=Object.fromEntries(['heading','caller','global-answer','global-hold','global-end','global-transfer','transfer-panel','transfer-status','transfer-agent','transfer-direct','transfer-consult','transfer-complete','transfer-cancel'].map(k=>[(k.startsWith('global')||k.startsWith('transfer'))?`[data-${k}]`:`[data-phone-${k}]`,node()]));
+function setup(child = false, AudioContext, declineRequest, departmentRequest) {
+  const toast=node(); toast.children=Object.fromEntries(['heading','caller','global-answer','global-hold','global-end','global-transfer','transfer-panel','transfer-status','transfer-agent','transfer-direct','transfer-consult','transfer-complete','transfer-cancel','transfer-department','transfer-department-call'].map(k=>[(k.startsWith('global')||k.startsWith('transfer'))?`[data-${k}]`:`[data-phone-${k}]`,node()]));
   toast.matches=()=>!!toast.open; toast.showPopover=()=>{toast.open=true;}; toast.hidePopover=()=>{toast.open=false;};
-  const status=node(); const config={textContent:JSON.stringify({username:'1002',password:'secret',server:'wss://example.test/ws',domain:'example.test',declineUrl:declineRequest && '/calls/decline'})};
+  const status=node(); const config={textContent:JSON.stringify({username:'1002',password:'secret',server:'wss://example.test/ws',domain:'example.test',declineUrl:declineRequest && '/calls/decline',agentsUrl:departmentRequest && '/calls/transfer-agents'})};
   const document={getElementById:()=>config,querySelector:s=>s==='[data-phone-toast]'?toast:toast.children[s],querySelectorAll:()=>[status]};
-  const events={}; const window={AudioContext,addEventListener:(k,f)=>events[k]=f,dispatchEvent:e=>events[e.type]?.()}; window.self=window; window.top=child?{}:window;
+  const events={}; const window={AudioContext,location:{href:'https://example.test/'},addEventListener:(k,f)=>events[k]=f,dispatchEvent:e=>events[e.type]?.()}; window.self=window; window.top=child?{}:window;
   const agents=[];
   class Signal{listeners=[];addListener(f){this.listeners.push(f);}removeListener(f){this.listeners=this.listeners.filter(x=>x!==f);}emit(s){this.listeners.slice().forEach(f=>f(s));}}
   class UserAgent{static makeURI(x){return x;} constructor(options){this.options=options;agents.push(this);}async start(){} async stop(){}}
   class Registerer{stateChange=new Signal();async register(){this.stateChange.emit('Registered');}}
   class Invitation{state='Initial';stateChange=new Signal();remoteIdentity={displayName:'Test caller'};track={kind:'audio',enabled:true};sessionDescriptionHandler={peerConnection:{getSenders:()=>[{track:this.track}],getReceivers:()=>[]}};async invite(options){this.lastInvite=options;this.sessionDescriptionHandlerOptionsReInvite=options.sessionDescriptionHandlerOptions;if(this.rejectHold)options.requestDelegate.onReject();else options.requestDelegate.onAccept();}async accept(){this.state='Established';this.stateChange.emit(this.state);}async bye(){this.state='Terminated';this.stateChange.emit(this.state);}async reject(){this.state='Terminated';this.stateChange.emit(this.state);}}
   const inviters=[];
-  class Inviter extends Invitation {constructor(){super();inviters.push(this);} async invite(){this.state='Establishing';} async cancel(){this.state='Terminated';this.stateChange.emit(this.state);}}
+  class Inviter extends Invitation {constructor(agent,target){super();this.target=target;inviters.push(this);} async invite(){this.state='Establishing';} async cancel(){this.state='Terminated';this.stateChange.emit(this.state);}}
   Invitation.prototype.refer=async function(target,options){this.referredTo=target;this.referOptions=options;};
   const SIP={UserAgent,Registerer,Invitation,Inviter,RegistererState:{Registered:'Registered'},SessionState:{Initial:'Initial',Establishing:'Establishing',Established:'Established',Terminated:'Terminated'}};
-  vm.runInNewContext(source,{window,document,SIP,fetch:declineRequest,MediaStream:class {getTracks(){return [];}},console,setTimeout,clearTimeout,setInterval:()=>1,clearInterval:()=>{}});
+  vm.runInNewContext(source,{window,document,SIP,URL,fetch:declineRequest || departmentRequest,MediaStream:class {getTracks(){return [];}},console,setTimeout,clearTimeout,setInterval:()=>1,clearInterval:()=>{}});
   return {window,events,agents,toast,Invitation,status,inviters};
 }
 test('incoming call can be answered, retained across workspace navigation, and ended',async()=>{
@@ -37,6 +37,50 @@ test('decline rejects the invitation and a second caller cannot replace a curren
  const a=new x.Invitation(),b=new x.Invitation();x.agents[0].options.delegate.onInvite(a);x.agents[0].options.delegate.onInvite(b);
  assert.equal(b.state,'Terminated');assert.equal(a.state,'Initial');
  await x.toast.children['[data-global-end]'].handlers.click();assert.equal(a.state,'Terminated');assert.equal(x.toast.hidden,true);
+});
+
+test('department transfer tries the next free agent while keeping the customer on hold', async () => {
+  const x = setup(false, undefined, undefined, async url => {
+    assert.equal(url.searchParams.get('department'), 'sales');
+    return {ok: true, json: async () => [
+      {extension: '1003', name: 'Sales agent one', available: true},
+      {extension: '1004', name: 'Sales agent two', available: true},
+    ]};
+  });
+  await new Promise(resolve => setImmediate(resolve));
+  const customer = new x.Invitation();
+  x.agents[0].options.delegate.onInvite(customer);
+  const controls = x.toast.children;
+  await controls['[data-global-answer]'].handlers.click();
+  controls['[data-transfer-department]'].value = 'sales';
+  await controls['[data-transfer-department-call]'].handlers.click();
+  assert.equal(customer.lastInvite.sessionDescriptionHandlerOptions.hold, true);
+  assert.equal(x.inviters[0].target, 'sip:1003@example.test');
+  await x.inviters[0].reject();
+  const colleague = x.inviters[1];
+  assert.equal(colleague.target, 'sip:1004@example.test');
+  assert.equal(customer.state, 'Established');
+  await colleague.accept();
+  assert.equal(controls['[data-transfer-complete]'].hidden, false);
+  controls['[data-transfer-complete]'].handlers.click();
+  assert.equal(customer.referredTo, colleague);
+  customer.referOptions.onNotify({request: {body: 'SIP/2.0 200 OK'}, accept: async () => {}});
+  assert.equal(customer.state, 'Terminated');
+});
+
+test('empty department leaves the customer connected without putting them on hold', async () => {
+  const x = setup(false, undefined, undefined, async () => ({ok: true, json: async () => []}));
+  await new Promise(resolve => setImmediate(resolve));
+  const customer = new x.Invitation();
+  x.agents[0].options.delegate.onInvite(customer);
+  const controls = x.toast.children;
+  await controls['[data-global-answer]'].handlers.click();
+  controls['[data-transfer-department]'].value = 'support';
+  await controls['[data-transfer-department-call]'].handlers.click();
+  assert.equal(customer.state, 'Established');
+  assert.equal(customer.lastInvite, undefined);
+  assert.equal(x.inviters.length, 0);
+  assert.match(controls['[data-transfer-status]'].textContent, /still connected/);
 });
 test('workspace child never registers a second phone',()=>assert.equal(setup(true).agents.length,0));
 
