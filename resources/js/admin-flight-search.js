@@ -6,6 +6,7 @@ const page = document.querySelector('[data-admin-flight-search-page], [data-publ
 
 if (page) {
     const isPublicResults = page.matches('[data-public-flight-results-page]');
+    const publicSummary = isPublicResults ? document.querySelector('[data-public-flight-summary]') : null;
     const isCrmResults = page.matches('[data-crm-flight-search-page]');
     const searchRoot = page.querySelector('[data-flight-search]')
         || (isPublicResults ? document.querySelector('.results-inline-search [data-flight-search]') : null);
@@ -68,6 +69,25 @@ if (page) {
     const dateTime = (value) => new Intl.DateTimeFormat('en-NG', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(value));
     const duration = (minutes) => `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
     const sessionId = () => crypto.randomUUID?.() || `00000000-0000-4000-8000-${Date.now().toString().padStart(12, '0').slice(-12)}`;
+    const summaryDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+
+    const updatePublicSummary = (search, query) => {
+        const departure = search.departure_date;
+        const endDate = search.trip_type === 'multi_city' ? search.segments.at(-1)?.departure_date : search.return_date;
+        const dates = endDate && endDate !== departure ? [departure, endDate] : [departure];
+        const adults = Number(search.adults);
+        const travellers = adults + Number(search.children || 0) + Number(search.infants || 0);
+        const travellerLabel = travellers === adults ? 'adult' : 'traveller';
+        const cabin = searchRoot.querySelector('[data-cabin-select]');
+        const cabinLabel = [...cabin.options].find(option => option.value === search.cabin)?.textContent;
+
+        publicSummary.querySelector('[data-summary-origin]').textContent = search.origin;
+        publicSummary.querySelector('[data-summary-destination]').textContent = search.destination;
+        publicSummary.querySelector('[data-summary-dates]').textContent = dates.map(date => summaryDate.format(new Date(date))).join(' – ');
+        publicSummary.querySelector('[data-summary-travellers]').textContent = `${travellers} ${travellerLabel}${travellers === 1 ? '' : 's'} · ${cabinLabel}`;
+        page.querySelector('.public-results-heading h1').textContent = `${search.origin} to ${search.destination}`;
+        window.history.replaceState(window.history.state, '', `${window.location.pathname}?${query}`);
+    };
 
     const outboundSegments = (offer) => {
         if (criteria.trip_type === 'multi_city') return offer.segments;
@@ -448,7 +468,7 @@ if (page) {
         });
     };
 
-    const performSearch = async searchCriteria => {
+    const performSearch = async (searchCriteria, query) => {
         const startedAt = Date.now();
         let statusTimer = null;
         page.setAttribute('aria-busy', 'true');
@@ -486,9 +506,12 @@ if (page) {
             const body = contentType.includes('application/json') ? await response.json() : null;
             if (!response.ok || !body) throw new Error('flight-search-unavailable');
             offers = body.data?.offers || [];
+            if (publicSummary && query) updatePublicSummary(searchCriteria, query);
             setPublicSearchState('complete', offers.length ? 'Your flight options are ready.' : 'Search complete. No live flights were returned for these dates.');
             if (!offers.length) {
                 summaries = [];
+                const headingCopy = page.querySelector('.public-results-heading p');
+                if (headingCopy) headingCopy.textContent = 'No live fares for these dates';
                 page.querySelector('[data-flight-results-overview]')?.replaceChildren();
                 results.innerHTML = `<div class="flight-no-inventory"><span><i class="bi bi-airplane"></i></span><h2>No live flights were returned</h2><p>We could not find airline availability for this route and these dates. Try nearby dates or update the route to search again.</p><button class="btn btn-karossy" type="button" data-open-flight-search><i class="bi bi-calendar3"></i> Change search</button></div>`;
                 results.classList.remove('d-none');
@@ -516,7 +539,7 @@ if (page) {
             message.className = 'flight-search-message alert alert-danger mt-3';
             message.querySelector('[data-retry-flight-search]')?.addEventListener('click', () => {
                 if (publicSearchModalElement) Modal.getOrCreateInstance(publicSearchModalElement).show();
-                performSearch(criteria);
+                performSearch(searchCriteria, query);
             }, { once: true });
         } finally {
             if (statusTimer) window.clearInterval(statusTimer);
@@ -533,9 +556,16 @@ if (page) {
         form.elements.session_id.value = sessionId();
         form.addEventListener('submit', event => {
             event.preventDefault();
-            const submittedCriteria = Object.fromEntries(new FormData(form).entries());
+            const formData = new FormData(form);
+            const query = new URLSearchParams(formData);
+            const submittedCriteria = Object.fromEntries(formData);
+            submittedCriteria.children_ages = formData.getAll('children_ages[]');
+            delete submittedCriteria['children_ages[]'];
             ['adults', 'children', 'infants'].forEach(key => submittedCriteria[key] = Number(submittedCriteria[key]));
-            if (submittedCriteria.trip_type === 'one_way') delete submittedCriteria.return_date;
+            if (submittedCriteria.trip_type === 'one_way') {
+                delete submittedCriteria.return_date;
+                query.delete('return_date');
+            }
             if (submittedCriteria.trip_type === 'multi_city') {
                 submittedCriteria.segments = [...searchRoot.querySelectorAll('[data-flight-segment]')].map(segment => ({ origin: segment.querySelector('[data-segment-origin-code]').value, destination: segment.querySelector('[data-segment-destination-code]').value, departure_date: segment.querySelector('[data-flight-segment-date]').value }));
                 submittedCriteria.origin = submittedCriteria.segments[0]?.origin;
@@ -544,11 +574,7 @@ if (page) {
                 delete submittedCriteria.return_date;
             }
             if (publicSearchModalElement) Modal.getOrCreateInstance(publicSearchModalElement).show();
-            performSearch(submittedCriteria);
-            if (isPublicResults) {
-                const query = new URLSearchParams(Object.entries(submittedCriteria).filter(([, value]) => value !== undefined && value !== '')).toString();
-                window.history.replaceState({ flightSearch: true }, '', `${window.location.pathname}?${query}`);
-            }
+            performSearch(submittedCriteria, query);
         });
     }
     if (isPublicResults) {

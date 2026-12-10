@@ -10,21 +10,25 @@
     $origin = $criteria['origin'] ?? data_get($segments, '0.origin', '');
     $destination = $criteria['destination'] ?? data_get($segments, (count($segments) - 1).'.destination', '');
     $departureDate = $criteria['departure_date'] ?? data_get($segments, '0.departure_date');
-    $returnDate = $criteria['return_date'] ?? data_get($segments, (count($segments) - 1).'.departure_date', $departureDate);
+    $returnDate = $criteria['trip_type'] === 'one_way'
+        ? $departureDate
+        : ($criteria['return_date'] ?? data_get($segments, (count($segments) - 1).'.departure_date', $departureDate));
+    $travellers = $criteria['adults'] + $criteria['children'] + $criteria['infants'];
+    $travellerLabel = $travellers === (int) $criteria['adults'] ? 'adult' : 'traveller';
 @endphp
 
 <section class="results-search-strip">
     <div class="container public-container">
-        <div class="results-search-summary">
-            <div><small>From</small><strong>{{ $origin }}</strong></div>
+        <div class="results-search-summary" data-public-flight-summary>
+            <div><small>From</small><strong data-summary-origin>{{ $origin }}</strong></div>
             <i class="bi bi-arrow-right"></i>
-            <div><small>To</small><strong>{{ $destination }}</strong></div>
+            <div><small>To</small><strong data-summary-destination>{{ $destination }}</strong></div>
             <div class="results-summary-divider"></div>
             <div>
                 <small>Travel dates</small>
-                <strong>{{ \Carbon\Carbon::parse($departureDate)->format('M j') }}@if($returnDate && $returnDate !== $departureDate) – {{ \Carbon\Carbon::parse($returnDate)->format('M j') }}@endif</strong>
+                <strong data-summary-dates>{{ \Carbon\Carbon::parse($departureDate)->format('M j') }}@if($returnDate && $returnDate !== $departureDate) – {{ \Carbon\Carbon::parse($returnDate)->format('M j') }}@endif</strong>
             </div>
-            <div><small>Travellers</small><strong>{{ $criteria['adults'] }} {{ str('adult')->plural($criteria['adults']) }} · {{ str($criteria['cabin'])->replace('_', ' ')->headline() }}</strong></div>
+            <div><small>Travellers</small><strong data-summary-travellers>{{ $travellers }} {{ str($travellerLabel)->plural($travellers) }} · {{ str($criteria['cabin'])->replace('_', ' ')->headline() }}</strong></div>
             <button type="button" class="btn btn-outline-dark" data-bs-toggle="collapse" data-bs-target="#inlineFlightSearch" aria-expanded="false" aria-controls="inlineFlightSearch"><i class="bi bi-pencil"></i> Edit search</button>
         </div>
         <div class="collapse results-inline-search" id="inlineFlightSearch">
