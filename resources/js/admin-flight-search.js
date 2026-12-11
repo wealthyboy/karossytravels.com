@@ -27,6 +27,7 @@ if (page) {
     const RESULTS_PER_PAGE = 15;
     let filteredSummaries = [];
     let renderedResultCount = 0;
+    let flightScrollObserver;
     const publicSearchModal = publicSearchModalElement ? Modal.getOrCreateInstance(publicSearchModalElement) : null;
 
     const setPublicSearchState = (state, statusText) => {
@@ -332,6 +333,7 @@ if (page) {
     };
 
     const updateLoadMore = () => {
+        flightScrollObserver?.disconnect();
         const count = results.querySelector('[data-visible-result-count]');
         const wrap = results.querySelector('[data-flight-load-more-wrap]');
         const total = filteredSummaries.length;
@@ -348,9 +350,18 @@ if (page) {
         const remaining = total - shown;
         const nextBatch = Math.min(RESULTS_PER_PAGE, remaining);
         wrap.innerHTML = `<button class="flight-load-more" type="button" data-load-more-flights><span><strong>Load more flights</strong><small>Show ${nextBatch} more · ${remaining} remaining</small></span><i class="bi bi-chevron-down"></i></button>`;
+
+        if (typeof window.IntersectionObserver !== 'function') return;
+        flightScrollObserver ??= new window.IntersectionObserver(entries => {
+            if (results.classList.contains('d-none')) return;
+            if (entries.some(({ isIntersecting, target }) => isIntersecting && results.contains(target) && target !== document.activeElement)) {
+                appendNextResultsPage();
+            }
+        }, { rootMargin: '0px 0px 320px 0px' });
+        flightScrollObserver.observe(wrap.firstElementChild);
     };
 
-    const appendNextResultsPage = () => {
+    const appendNextResultsPage = (focusFirstNewResult = false) => {
         const list = results.querySelector('[data-admin-flight-result-list]');
         if (!list || renderedResultCount >= filteredSummaries.length) return;
 
@@ -360,6 +371,7 @@ if (page) {
         list.insertAdjacentHTML('beforeend', next.map((summary, index) => renderOffer(summary, startIndex + index)).join(''));
         renderedResultCount += next.length;
         updateLoadMore();
+        if (focusFirstNewResult) list.children[startIndex]?.querySelector('[data-select-fare]')?.focus();
     };
 
     const applyFilters = () => {
@@ -438,7 +450,7 @@ if (page) {
             const loadMore = event.target.closest('[data-load-more-flights]');
             if (loadMore) {
                 loadMore.disabled = true;
-                appendNextResultsPage();
+                appendNextResultsPage(true);
             }
             const details = event.target.closest('[data-flight-details]');
             if (details) {
@@ -477,6 +489,7 @@ if (page) {
         page.setAttribute('aria-busy', 'true');
         setPublicSearchState('searching');
         message.className = 'flight-search-message d-none';
+        flightScrollObserver?.disconnect();
         results.classList.add('d-none');
         if (submit) {
             submit.disabled = true;
