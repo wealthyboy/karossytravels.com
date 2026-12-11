@@ -63,8 +63,8 @@
             <div class="public-service-panel d-none" data-public-service-panel="charter">
                 <div class="public-coming-search">
                     <span><i class="bi bi-airplane-engines" aria-hidden="true"></i></span>
-                    <div><strong>Do you want to charter a flight in Nigeria?</strong><small>Contact the Karossy charter desk.</small></div>
-                    <div class="public-coming-actions"><a class="btn btn-karossy" href="tel:{{ config('travel.charter.phone') }}"><i class="bi bi-telephone" aria-hidden="true"></i> Call {{ config('travel.charter.phone_label') }}</a></div>
+                    <div><strong>Do you want to charter a flight?</strong><small>Contact the Karossy charter desk.</small></div>
+                    <div class="public-coming-actions"><a class="btn btn-karossy" href="mailto:{{ config('travel.charter.email') }}"><i class="bi bi-envelope" aria-hidden="true"></i> {{ config('travel.charter.email') }}</a></div>
                 </div>
             </div>
         </div>
@@ -235,18 +235,21 @@
 
 <section class="home-charter-section" id="charter-flights" aria-labelledby="home-charter-title">
     <div class="container public-container">
-        <div class="home-charter-heading">
+        <div class="home-charter-feature">
             <div class="home-charter-copy">
                 <span class="public-eyebrow"><i class="bi bi-airplane-engines" aria-hidden="true"></i> Private charter flights</span>
-                <h2 id="home-charter-title">Do you want to charter a flight in Nigeria?</h2>
+                <h2 id="home-charter-title">Do you want to charter a flight?</h2>
+                <p>Share your route, travel dates and passenger count with our charter team.</p>
+                <a class="home-charter-email" href="mailto:{{ config('travel.charter.email') }}">
+                    <i class="bi bi-envelope" aria-hidden="true"></i>
+                    <span>{{ config('travel.charter.email') }}</span>
+                    <i class="bi bi-arrow-up-right" aria-hidden="true"></i>
+                </a>
             </div>
-            <div class="home-charter-actions">
-                <a class="btn btn-karossy" href="tel:{{ config('travel.charter.phone') }}"><i class="bi bi-telephone" aria-hidden="true"></i> Call {{ config('travel.charter.phone_label') }}</a>
-            </div>
+            <figure class="home-charter-photo">
+                <img src="{{ asset('images/ads/charter-private-jet-traveller.jpg') }}" alt="A traveller approaching a private jet" width="2006" height="784" loading="lazy" decoding="async">
+            </figure>
         </div>
-        <figure class="home-charter-photo">
-            <img src="{{ asset('images/ads/charter-private-jet-traveller.jpg') }}" alt="A traveller approaching a private jet" width="2006" height="784" loading="lazy" decoding="async">
-        </figure>
     </div>
 </section>
 

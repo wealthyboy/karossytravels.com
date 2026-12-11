@@ -541,9 +541,9 @@ main .h5 {
 .charter-ad > a::after { background: linear-gradient(180deg, transparent 22%, rgba(4,12,30,.68) 65%, #040c1e 100%); content: ''; inset: 0; position: absolute; z-index: -1; }
 .charter-ad h3 { color: inherit; font-size: 1.18rem; font-weight: 800; line-height: 1.18; margin: 0 0 .75rem; }
 .charter-ad-contact { font-size: .8rem; margin-bottom: .4rem; }
-.charter-ad-phone { align-items: center; background: #fff; border-radius: .65rem; color: var(--karossy-navy); display: inline-flex; font-size: .78rem; font-weight: 800; justify-content: center; min-height: 2.65rem; white-space: nowrap; }
-.charter-ad > a:hover .charter-ad-phone { background: var(--karossy-red); color: #fff; }
-.charter-ad > a:focus-visible .charter-ad-phone { outline: 2px solid #fff; outline-offset: 3px; }
+.charter-ad-email { align-items: center; background: #fff; border-radius: .65rem; color: var(--karossy-navy); display: grid; font-size: .78rem; font-weight: 800; justify-content: center; min-height: 2.65rem; overflow-wrap: anywhere; padding: .35rem; text-align: center; }
+.charter-ad > a:hover .charter-ad-email { background: var(--karossy-red); color: #fff; }
+.charter-ad > a:focus-visible .charter-ad-email { outline: 2px solid #fff; outline-offset: 3px; }
 @media (min-width: 1400px) {
     .public-live-flight-results .admin-flight-results { grid-template-columns: 14rem minmax(0, 1fr) 11.5rem; }
     .public-live-hotel-results .public-hotel-results-layout { --bs-gutter-x: 0; display: grid; gap: .65rem; grid-template-columns: 14rem minmax(0, 1fr) 11.5rem; margin: 0; }
@@ -1032,7 +1032,7 @@ main .h5 {
     .hotel-results-inline-ad { border-radius: 1rem; box-shadow: 0 .8rem 1.8rem rgba(10,23,56,.16); display: block; margin: .15rem 0 .2rem; overflow: hidden; }
     .hotel-results-inline-ad > a { height: clamp(18rem, 78vw, 22rem); padding: 1.15rem; }
     .hotel-results-inline-ad h3 { font-size: 1.5rem; }
-    .hotel-results-inline-ad .charter-ad-phone { align-self: start; padding-inline: 1rem; }
+    .hotel-results-inline-ad .charter-ad-email { align-self: start; padding-inline: 1rem; }
 }
 
 @media (max-width: 767.98px) { .flight-search-fields { grid-template-columns: 1fr; } .flight-location-pair { grid-column: auto; grid-template-columns: 1fr; gap: .5rem; } .flight-location-pair .flight-search-control:first-child, .flight-location-pair .flight-search-control:last-child { border: 1px solid #cfd5df; border-radius: .8rem; margin-left: 0; padding: .4rem .7rem; } .flight-swap-button { display: none; } .flight-search-footer { align-items: stretch; flex-direction: column; } .flight-search-submit { margin-left: 0; width: 100%; } .flight-result-card { align-items: flex-start; flex-wrap: wrap; } }
@@ -3101,15 +3101,26 @@ body { max-width: 100%; overflow-x: clip; }
 .flight-promotion-airlines { border: 1px solid #dfe5ee; border-radius: .65rem; display: grid; gap: .65rem; max-height: 16rem; overflow-y: auto; padding: 1rem 1.25rem; }
 .flight-promotion-airlines .form-check { margin-bottom: 0; }
 .flight-promotion-airlines [hidden] { display: none; }
-.home-charter-section { background: #fff; padding: 4rem 0; }
-.home-charter-heading { align-items: center; display: flex; gap: 2.5rem; justify-content: space-between; margin-bottom: 1.75rem; }
-.home-charter-copy { max-width: 48rem; min-width: 0; }
-.home-charter-copy .public-eyebrow { align-items: center; display: inline-flex; gap: .5rem; }
-.home-charter-copy h2 { color: var(--karossy-navy); font-size: clamp(2rem, 3.5vw, 3rem); font-weight: 700; letter-spacing: -.045em; line-height: 1.15; margin: .65rem 0 .8rem; }
-.home-charter-photo { background: #11223b; border-radius: 1.25rem; height: clamp(18rem, 33vw, 29rem); margin: 0; overflow: hidden; }
-.home-charter-photo img { display: block; height: 100%; object-fit: cover; object-position: 65% center; width: 100%; }
-.home-charter-actions .btn { align-items: center; border-radius: .65rem; display: inline-flex; font-size: .85rem; gap: .6rem; justify-content: center; min-height: 3rem; padding: .7rem 1.1rem; white-space: nowrap; }
-.home-charter-actions a:focus-visible { outline: 3px solid #315d8c; outline-offset: 4px; }
+.home-charter-section { background: #fff; padding: clamp(2.25rem, 5vw, 4.25rem) 0; }
+.home-charter-feature {
+    background: var(--karossy-navy); border: 1px solid #241f42; border-radius: 1.35rem;
+    display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 6fr); overflow: hidden;
+}
+.home-charter-copy { align-content: center; color: #fff; min-width: 0; padding: clamp(1.5rem, 3.8vw, 3.5rem); }
+.home-charter-copy .public-eyebrow { align-items: center; color: #fbd0b1; display: inline-flex; gap: .55rem; }
+.home-charter-copy h2 { color: inherit; font-size: clamp(2rem, 3.2vw, 3.25rem); font-weight: 780; letter-spacing: -.045em; line-height: 1.08; margin: .75rem 0 .85rem; max-width: 13ch; text-wrap: balance; }
+.home-charter-copy p { color: #dddbea; font-size: .95rem; line-height: 1.6; margin: 0 0 1.4rem; max-width: 30ch; }
+.home-charter-email {
+    align-items: center; background: #fff; border: 1px solid transparent; border-radius: .65rem; color: var(--karossy-navy);
+    display: inline-grid; font-size: .88rem; font-weight: 750; gap: .55rem; grid-template-columns: auto minmax(0, 1fr) auto;
+    min-height: 3rem; padding: .65rem .8rem; text-decoration: none; transition: background-color .18s ease, border-color .18s ease;
+}
+.home-charter-email span { overflow-wrap: anywhere; }
+.home-charter-email i:last-child { font-size: .73rem; }
+.home-charter-email:hover { background: #f2effb; border-color: #cdc4e7; color: var(--karossy-navy); }
+.home-charter-email:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
+.home-charter-photo { background: #11223b; margin: 0; min-height: clamp(19rem, 29vw, 25rem); position: relative; }
+.home-charter-photo img { display: block; height: 100%; inset: 0; object-fit: cover; object-position: 67% center; position: absolute; width: 100%; }
 .home-app-section { background: #0b1d47; color: #fff; overflow: hidden; padding: 4.8rem 0; }
 .home-app-section > .public-container { align-items: center; display: grid; gap: 4rem; grid-template-columns: 1fr 22rem; }
 .home-app-section h2 { font-size: clamp(1.8rem,4vw,3rem); font-weight: 830; letter-spacing: -.045em; margin: .55rem 0; max-width: 38rem; }
@@ -3219,18 +3230,15 @@ body { max-width: 100%; overflow-x: clip; }
     .destination-card-grid { grid-template-columns: 1fr 1fr; }
     .holiday-support-strip .public-container > div:last-child { grid-template-columns: 1fr 1fr; }
     .home-app-section > .public-container { grid-template-columns: 1fr 18rem; }
-    .home-charter-heading { gap: 1.5rem; }
     .home-study-feature { gap: 2rem; }
     .public-header > .navbar > .public-container { flex-wrap: nowrap; }
 }
 
 @media (max-width: 767.98px) {
     .hotel-image-control { opacity: 1; }
-    .home-charter-section { padding: 3rem 0; }
-    .home-charter-heading { align-items: flex-start; flex-direction: column; gap: 1.25rem; margin-bottom: 1.5rem; }
-    .home-charter-copy h2 { font-size: clamp(1.9rem, 7.7vw, 2.7rem); }
-    .home-charter-photo { height: 18rem; }
-    .home-charter-actions .btn { width: 100%; }
+    .home-charter-feature { border-radius: 1rem; grid-template-columns: minmax(0, 1fr); }
+    .home-charter-copy h2 { font-size: clamp(1.85rem, 7.5vw, 2.6rem); max-width: 17ch; }
+    .home-charter-photo { min-height: clamp(12rem, 46vw, 17rem); }
     .public-container { padding-left: 1rem; padding-right: 1rem; }
     .public-brand { min-width: 0; }
     .public-brand-logo { width: 9.75rem; }

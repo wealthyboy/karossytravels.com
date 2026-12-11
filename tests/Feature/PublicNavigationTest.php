@@ -122,8 +122,8 @@ final class PublicNavigationTest extends TestCase
             ->assertSee('$1,485')
             ->assertSee('origin=LOS', false)
             ->assertSee('destination=LHR', false)
-            ->assertSee('Do you want to charter a flight in Nigeria?')
-            ->assertSee('href="tel:+2347061382134"', false);
+            ->assertSee('Do you want to charter a flight?')
+            ->assertSee('href="mailto:info@karossytravels.com"', false);
 
         $this->get(route('flights.results', [
             'origin' => $offer->origin_airport,
@@ -191,13 +191,13 @@ final class PublicNavigationTest extends TestCase
             ->assertDontSee('home-study-globe');
     }
 
-    public function test_homepage_charter_feature_shows_the_nigeria_charter_phone(): void
+    public function test_homepage_charter_feature_shows_the_charter_email(): void
     {
         $this->get(route('home'))->assertOk()
             ->assertSee('aria-labelledby="home-charter-title"', false)
-            ->assertSeeInOrder(['Private charter flights', 'Do you want to charter a flight in Nigeria?', 'Call +234 706 138 2134'])
+            ->assertSeeInOrder(['Private charter flights', 'Do you want to charter a flight?', 'info@karossytravels.com'])
             ->assertSee('images/ads/charter-private-jet-traveller.jpg', false)
-            ->assertSee('href="tel:+2347061382134"', false)
+            ->assertSee('href="mailto:info@karossytravels.com"', false)
             ->assertDontSee('Gyro Air')
             ->assertDontSee('GYRO AIR');
     }

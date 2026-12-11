@@ -7,11 +7,13 @@ use App\Models\CrmChatFile;
 use App\Models\CrmChatMessage;
 use App\Models\CrmChatRoom;
 use App\Services\Crm\ChatRouter;
+use App\Support\InternationalPhone;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -41,12 +43,13 @@ final class VisitorChatController extends Controller
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
-            'phone' => ['required', 'string', 'max:32', 'regex:/^\+?[0-9][0-9 ().-]*$/D'],
+            'phone' => ['required', 'string', 'max:32', 'regex:/^\+?[0-9 ().-]+$/D'],
+            'phone_country' => ['nullable', 'string', Rule::in(array_keys(InternationalPhone::countries()))],
             'body' => ['required', 'string', 'max:4000'],
         ]);
-        $phone = preg_replace('/[^+0-9]/', '', $data['phone']);
-        if (strlen(ltrim($phone, '+')) < 7 || strlen(ltrim($phone, '+')) > 15) {
-            throw ValidationException::withMessages(['phone' => 'Enter a phone number with 7 to 15 digits.']);
+        $phone = InternationalPhone::normalize($data['phone'], $data['phone_country'] ?? null);
+        if ($phone === null) {
+            throw ValidationException::withMessages(['phone' => 'Choose your country code and enter a valid phone number.']);
         }
         $room = $this->currentRoom($request);
         if ($room && $room->status !== 'closed') {

@@ -12,15 +12,20 @@ if (banner) {
     };
     let choice = readChoice();
     let settingsTrigger;
-    banner.hidden = Boolean(choice);
+    const setBannerVisible = visible => {
+        banner.inert = !visible;
+        banner.hidden = !visible;
+    };
+    const focusAfterBanner = () => document.querySelector('[data-chat-launch], .public-footer-cookies')?.focus({ preventScroll: true });
+    setBannerVisible(!choice);
 
     const save = selected => {
         const secure = location.protocol === 'https:' ? '; Secure' : '';
         document.cookie = `${cookieName}=${values[selected]}; Path=/; Max-Age=15552000; SameSite=Lax${secure}`;
         choice = selected;
-        banner.hidden = true;
+        setBannerVisible(false);
         if (dialog.open) dialog.close();
-        else document.querySelector('.public-footer-cookies')?.focus({ preventScroll: true });
+        else focusAfterBanner();
     };
 
     document.querySelectorAll('[data-cookie-settings]').forEach(button => {
@@ -39,7 +44,7 @@ if (banner) {
     });
     dialog.querySelector('[data-cookie-close]').addEventListener('click', () => dialog.close());
     dialog.addEventListener('close', () => {
-        const trigger = settingsTrigger?.closest('[hidden]') ? document.querySelector('.public-footer-cookies') : settingsTrigger;
-        trigger?.focus({ preventScroll: true });
+        if (settingsTrigger?.closest('[hidden]')) focusAfterBanner();
+        else settingsTrigger?.focus({ preventScroll: true });
     });
 }

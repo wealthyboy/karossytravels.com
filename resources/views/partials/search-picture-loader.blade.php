@@ -13,8 +13,8 @@
                     <img src="{{ asset('images/ads/charter-private-jet-traveller.jpg') }}" alt="" width="2006" height="784" decoding="async">
                     <div class="public-flight-search-promo-shade" aria-hidden="true"></div>
                     <div class="public-flight-search-charter">
-                        <strong>Do you want to charter a flight in Nigeria?</strong>
-                        <a href="tel:{{ config('travel.charter.phone') }}">Call {{ config('travel.charter.phone_label') }}</a>
+                        <strong>Do you want to charter a flight?</strong>
+                        <a href="mailto:{{ config('travel.charter.email') }}">{{ config('travel.charter.email') }}</a>
                     </div>
                     <div class="public-flight-loader-image-progress">
                         <div class="public-flight-loader-progress-meta"><span><i aria-hidden="true"></i><strong data-public-search-phase>Search in progress</strong></span><small>{{ $hotel ? 'Live rooms & availability' : 'Live fares & availability' }}</small></div>

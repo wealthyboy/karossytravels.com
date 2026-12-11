@@ -75,6 +75,28 @@ final class VisitorChatTest extends TestCase
         $this->postJson(route('visitor-chat.start'), $this->intake())->assertCreated();
     }
 
+    public function test_chat_normalizes_national_and_pasted_international_numbers(): void
+    {
+        $examples = [
+            ['0706 138 2134', 'NG', '+2347061382134'],
+            ['020 7946 0958', 'GB', '+442079460958'],
+            ['+1 (202) 555-0123', 'NG', '+12025550123'],
+            ['0039 02 3661 8300', 'NG', '+390236618300'],
+        ];
+
+        foreach ($examples as [$number, $country, $expected]) {
+            session()->forget('visitor_chat_room');
+            $id = $this->postJson(route('visitor-chat.start'), [
+                ...$this->intake(), 'phone' => $number, 'phone_country' => $country,
+            ])->assertCreated()->json('room.id');
+            $this->assertSame($expected, CrmChatRoom::findOrFail($id)->guest_phone);
+        }
+
+        $this->postJson(route('visitor-chat.start'), [
+            ...$this->intake(), 'phone' => '0123', 'phone_country' => 'NG',
+        ])->assertUnprocessable()->assertJsonValidationErrors('phone');
+    }
+
     public function test_an_open_visitor_chat_is_reassigned_when_its_agent_goes_offline(): void
     {
         $first = $this->availableAgent();

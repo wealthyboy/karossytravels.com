@@ -2,7 +2,7 @@
     <button class="visitor-chat-launch" type="button" data-chat-launch aria-expanded="false" aria-controls="visitor-chat-panel">
         <i class="bi bi-chat-dots-fill" aria-hidden="true"></i><span>Chat with us</span>
     </button>
-    <section class="visitor-chat-panel" id="visitor-chat-panel" aria-labelledby="visitor-chat-title" data-chat-panel hidden>
+    <section class="visitor-chat-panel" id="visitor-chat-panel" aria-labelledby="visitor-chat-title" data-chat-panel hidden inert>
         <header class="visitor-chat-header">
             <span class="visitor-chat-logo"><img src="{{ asset('favicon.png') }}" alt="" width="30" height="30"></span>
             <div><h2 id="visitor-chat-title">Karossy support</h2><p data-chat-status role="status">Chat with our travel team</p></div>
@@ -11,7 +11,17 @@
         <form class="visitor-chat-intake" data-chat-intake hidden>
             <h3>How can we help?</h3>
             <label>Full name<input name="name" autocomplete="name" maxlength="120" required></label>
-            <label>Phone number<input name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="32" placeholder="+234 …" required></label>
+            <div class="visitor-chat-phone">
+                <label for="visitor-chat-phone-number">Phone number</label>
+                <div class="visitor-chat-phone-fields">
+                    <select class="form-select" name="phone_country" aria-label="Country calling code" autocomplete="country">
+                        @foreach(\App\Support\InternationalPhone::countries() as $region => $country)
+                            <option value="{{ $region }}" @selected($region === 'NG')>+{{ $country['code'] }} {{ $country['name'] }}</option>
+                        @endforeach
+                    </select>
+                    <input id="visitor-chat-phone-number" name="phone" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="32" required>
+                </div>
+            </div>
             <label>Message<textarea name="body" rows="3" maxlength="4000" required></textarea></label>
             <small>We use your name and number to help with this conversation.</small>
             <button class="btn btn-karossy" type="submit">Start chat <i class="bi bi-arrow-right" aria-hidden="true"></i></button>

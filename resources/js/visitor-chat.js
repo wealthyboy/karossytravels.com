@@ -139,13 +139,13 @@ if (widget) {
     };
 
     const changePanel = async open => {
+        if (!open) launcher.focus();
+        panel.inert = !open;
         panel.hidden = !open;
         launcher.setAttribute('aria-expanded', String(open));
         if (open) {
             find('minimize').focus();
             await refresh();
-        } else {
-            launcher.focus();
         }
     };
 

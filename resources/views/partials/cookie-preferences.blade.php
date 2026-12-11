@@ -1,4 +1,4 @@
-<section class="public-cookie-banner" data-cookie-banner data-cookie-name="{{ \App\Support\PublicCookieConsent::NAME }}" aria-labelledby="cookie-banner-title" hidden>
+<section class="public-cookie-banner" data-cookie-banner data-cookie-name="{{ \App\Support\PublicCookieConsent::NAME }}" aria-labelledby="cookie-banner-title" hidden inert>
     <div class="public-cookie-intro">
         <span class="public-cookie-icon" aria-hidden="true"><i class="bi bi-shield-check"></i></span>
         <div><h2 id="cookie-banner-title">Your cookie choices</h2>
@@ -23,7 +23,9 @@
             </section>
             <section>
                 <div><label for="public-cookie-analytics">Analytics</label><p id="cookie-analytics-help">Measure flight and hotel searches and fare checks to improve the website.</p></div>
-                <input class="form-check-input" id="public-cookie-analytics" name="analytics" type="checkbox" role="switch" aria-describedby="cookie-analytics-help">
+                <div class="form-switch public-cookie-switch">
+                    <input class="form-check-input" id="public-cookie-analytics" name="analytics" type="checkbox" role="switch" aria-describedby="cookie-analytics-help">
+                </div>
             </section>
         </div>
         <div class="public-cookie-actions">
