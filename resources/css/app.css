@@ -1325,7 +1325,7 @@ main .h5 {
 .flight-compact-card .flight-card-airline { align-items: center; flex-direction: row; flex-wrap: nowrap; gap: .6rem; min-width: 0; }
 .flight-compact-card .flight-card-airline .airline-logo-wrap { height: 3rem; width: 3rem; }
 .flight-compact-card .flight-card-airline > span:last-child { flex: 1; }
-.flight-compact-card .flight-card-airline strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.flight-compact-card .flight-card-airline strong { line-height: 1.25; }
 .flight-compact-itinerary { border-left: 1px solid #e4e9f1; display: grid; gap: .35rem; padding-left: .75rem; }
 .flight-compact-leg { align-items: center; display: grid; gap: .75rem; grid-template-columns: 3.2rem minmax(10rem, 1.2fr) minmax(8rem, .85fr); }
 .flight-compact-leg > small { color: #000; font-size: var(--small-font-size, .7rem); font-weight: 800; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }

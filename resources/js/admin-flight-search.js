@@ -55,15 +55,13 @@ if (page) {
         publicSearchModal.hide();
     };
 
-    const airlineNames = {
-        AF: 'Air France', AT: 'Royal Air Maroc', BA: 'British Airways', DL: 'Delta Air Lines',
-        EK: 'Emirates', ET: 'Ethiopian Airlines', KQ: 'Kenya Airways', LH: 'Lufthansa',
-        LO: 'LOT Polish Airlines', MS: 'EgyptAir', P4: 'Air Peace', QR: 'Qatar Airways',
-        TK: 'Turkish Airlines', UA: 'United Airlines', VS: 'Virgin Atlantic', WB: 'RwandAir',
-    };
+    let airlineNames = {};
+    const airlineName = code => airlineNames[String(code || '').trim().toUpperCase()] || code || 'Airline';
+    page.addEventListener('error', event => handleAirlineLogoError(event.target), true);
+
     let airportNames;
     const escapeHtml = (value) => String(value ?? '').replace(/[&<>'"]/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#039;', '"': '&quot;' })[character]);
-    const airlineLogoMarkup = (code, compact = false) => renderAirlineLogo(code, airlineNames[String(code || '').toUpperCase()] || code, compact);
+    const airlineLogoMarkup = (code, compact = false) => renderAirlineLogo(code, airlineName(code), compact);
     const money = (minor, currency) => new Intl.NumberFormat('en-NG', { style: 'currency', currency: currency || 'NGN', maximumFractionDigits: 0 }).format(Number(minor || 0) / 100);
     const time = (value) => new Intl.DateTimeFormat('en-NG', { hour: 'numeric', minute: '2-digit' }).format(new Date(value));
     const dateTime = (value) => new Intl.DateTimeFormat('en-NG', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(value));
@@ -175,7 +173,7 @@ if (page) {
 
         return `<section class="flight-deals-overview" aria-labelledby="flight-deals-title">
             <div class="flight-deals-topline"><p><strong>${offers.length}</strong> live fare${offers.length === 1 ? '' : 's'} found</p><div class="flight-deal-highlights"><div class="active"><small>Cheapest</small><strong>${money(cheapest.price, currency)}</strong></div><div><small>Fastest</small><strong>${duration(fastest.durationMinutes)}</strong></div><div><small>Earliest</small><strong>${time(earliest.first.departure_at)}</strong></div></div></div>
-            <details class="flight-deals-disclosure" open><summary><span><small>Compare at a glance</small><strong id="flight-deals-title">Best deals by airline</strong><em>${escapeHtml(criteria.origin)} → ${escapeHtml(criteria.destination)} · By number of stops</em></span><b>View comparison <i class="bi bi-chevron-down"></i></b></summary><div class="flight-deals-scroll"><table class="flight-deals-table"><thead><tr><th scope="col">Stops</th>${airlineDeals.map(item => `<th scope="col">${airlineLogoMarkup(item.code, true)}<span>${escapeHtml(airlineNames[item.code] || item.code)}</span></th>`).join('')}</tr></thead><tbody>${['0', '1', '2'].map((group, index) => `<tr><th scope="row">${index === 0 ? 'Nonstop' : index === 1 ? '1 stop' : '2+ stops'}</th>${airlineDeals.map(item => `<td>${item.prices[index] === null ? '<span>—</span>' : `<button type="button" data-deal-airline="${escapeHtml(item.code)}" data-deal-stops="${group}">${money(item.prices[index], currency)}</button>`}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>
+            <details class="flight-deals-disclosure" open><summary><span><small>Compare at a glance</small><strong id="flight-deals-title">Best deals by airline</strong><em>${escapeHtml(criteria.origin)} → ${escapeHtml(criteria.destination)} · By number of stops</em></span><b>View comparison <i class="bi bi-chevron-down"></i></b></summary><div class="flight-deals-scroll"><table class="flight-deals-table"><thead><tr><th scope="col">Stops</th>${airlineDeals.map(item => `<th scope="col">${airlineLogoMarkup(item.code, true)}<span>${escapeHtml(airlineName(item.code))}</span></th>`).join('')}</tr></thead><tbody>${['0', '1', '2'].map((group, index) => `<tr><th scope="row">${index === 0 ? 'Nonstop' : index === 1 ? '1 stop' : '2+ stops'}</th>${airlineDeals.map(item => `<td>${item.prices[index] === null ? '<span>—</span>' : `<button type="button" data-deal-airline="${escapeHtml(item.code)}" data-deal-stops="${group}">${money(item.prices[index], currency)}</button>`}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>
         </section>`;
     };
 
@@ -187,7 +185,7 @@ if (page) {
         const airlineFacets = [...new Set(summaries.flatMap(item => item.airlines))].map(code => {
             const matches = summaries.filter(item => item.airlines.includes(code));
             return { code, count: matches.length, from: minPrice(matches) };
-        }).sort((a, b) => (airlineNames[a.code] || a.code).localeCompare(airlineNames[b.code] || b.code));
+        }).sort((a, b) => airlineName(a.code).localeCompare(airlineName(b.code)));
         const prices = summaries.map(item => item.price);
         const priceStep = 100;
         const ceiling = prices.length ? Math.ceil(Math.max(...prices) / priceStep) * priceStep : 0;
@@ -200,7 +198,7 @@ if (page) {
                     <div class="flight-price-watch"><div><strong>Watch prices</strong><small>Get notified when fares change</small></div><label class="filter-switch"><input type="checkbox"><span></span></label></div>
                     <div class="flight-filter-heading"><h2>Filter by</h2><button type="button" data-clear-flight-filters>Clear</button></div>
                     <fieldset><legend>Stops <span>From</span></legend>${stopFacets.map(item => `<label class="flight-filter-check ${item.count ? '' : 'disabled'}"><input type="checkbox" name="stops" value="${item.group}" ${item.count ? '' : 'disabled'}><span>${item.group === '0' ? 'Nonstop' : item.group === '1' ? '1 stop' : '2+ stops'} <small>(${item.count})</small></span><b>${item.from === null ? '—' : money(item.from, currency)}</b></label>`).join('')}</fieldset>
-                    <fieldset><legend>Airlines <span>From</span></legend><div class="flight-airline-filters">${airlineFacets.map(item => `<label class="flight-filter-check flight-airline-filter-check"><input type="checkbox" name="airlines" value="${escapeHtml(item.code)}"><span>${escapeHtml(airlineNames[item.code] || item.code)} <small>(${item.count})</small></span><b>${money(item.from, currency)}</b></label>`).join('')}</div></fieldset>
+                    <fieldset><legend>Airlines <span>From</span></legend><div class="flight-airline-filters">${airlineFacets.map(item => `<label class="flight-filter-check flight-airline-filter-check"><input type="checkbox" name="airlines" value="${escapeHtml(item.code)}"><span>${escapeHtml(airlineName(item.code))} <small>(${item.count})</small></span><b>${money(item.from, currency)}</b></label>`).join('')}</div></fieldset>
                     <fieldset><legend>Departure time</legend><label class="flight-filter-check"><input type="checkbox" name="departure" value="morning"><span>Morning <small>Before 12pm</small></span></label><label class="flight-filter-check"><input type="checkbox" name="departure" value="afternoon"><span>Afternoon <small>12pm–6pm</small></span></label><label class="flight-filter-check"><input type="checkbox" name="departure" value="evening"><span>Evening <small>After 6pm</small></span></label></fieldset>
                     <fieldset><legend>Price</legend><div class="flight-price-range-label"><span>${money(floor, currency)}</span><strong data-price-ceiling>${money(ceiling, currency)}</strong></div><input class="form-range flight-price-range" type="range" min="${floor}" max="${ceiling}" value="${ceiling}" step="${priceStep}" data-flight-max-price></fieldset>
                     <fieldset><legend>Fare flexibility</legend><label class="flight-filter-check"><input type="checkbox" name="refundable" value="1"><span>Refundable fares</span></label></fieldset>
@@ -232,7 +230,7 @@ if (page) {
         const baggage = segments.map(segment => segment.checked_baggage_pieces).find(value => value !== null && value !== undefined);
         const cabin = String(first.cabin || criteria.cabin || 'Economy').replaceAll('_', ' ');
         return `<article class="admin-flight-card flight-compact-card flight-result-enter" style="--flight-result-index:${position}" data-offer-id="${escapeHtml(offer.id)}">
-            <div class="flight-compact-main"><div class="flight-card-airline">${airlineLogoMarkup(airline)}<span><strong>${escapeHtml(airlineNames[airline] || airline)}</strong><small>${escapeHtml(first.flight_number || '')}${first.operating_airline && first.operating_airline !== airline ? ` · Operated by ${escapeHtml(airlineNames[first.operating_airline] || first.operating_airline)}` : ''}</small></span></div><div class="flight-compact-itinerary">${legRows}</div><div class="flight-card-price"><span class="flight-price-copy"><small>${summary.fares.length > 1 ? 'From' : 'Total fare'}</small>${Number(offer.price.discount_minor || 0) > 0 ? '<em class="text-success">Deal applied</em>' : ''}<strong>${price}</strong><span>${criteria.trip_type === 'one_way' ? 'One-way' : 'Roundtrip'} per traveller</span></span><button class="btn btn-karossy" type="button" data-select-fare="${summary.index}">Book</button></div></div>
+            <div class="flight-compact-main"><div class="flight-card-airline">${airlineLogoMarkup(airline)}<span><strong>${escapeHtml(airlineName(airline))}</strong><small>${escapeHtml(first.flight_number || '')}${first.operating_airline && first.operating_airline !== airline ? ` · Operated by ${escapeHtml(airlineName(first.operating_airline))}` : ''}</small></span></div><div class="flight-compact-itinerary">${legRows}</div><div class="flight-card-price"><span class="flight-price-copy"><small>${summary.fares.length > 1 ? 'From' : 'Total fare'}</small>${Number(offer.price.discount_minor || 0) > 0 ? '<em class="text-success">Deal applied</em>' : ''}<strong>${price}</strong><span>${criteria.trip_type === 'one_way' ? 'One-way' : 'Roundtrip'} per traveller</span></span><button class="btn btn-karossy" type="button" data-select-fare="${summary.index}">Book</button></div></div>
             <div class="flight-compact-footer"><div class="flight-card-benefits"><span><i class="bi bi-luggage"></i>${baggage !== undefined ? `${baggage} checked bag${Number(baggage) === 1 ? '' : 's'}` : 'Baggage not provided'}</span><span><i class="bi bi-person-workspace"></i>${escapeHtml(cabin.charAt(0).toUpperCase() + cabin.slice(1))}</span><span class="${summary.refundable ? 'is-positive' : ''}"><i class="bi bi-${summary.refundable ? 'arrow-counterclockwise' : 'exclamation-circle'}"></i>${summary.refundable ? 'Refundable' : 'Non-refundable'}</span>${first.seats_available !== null && first.seats_available !== undefined ? `<span><i class="bi bi-ticket-perforated"></i>${first.seats_available} seats</span>` : ''}</div><button type="button" data-flight-details="${summary.index}">Flight details <i class="bi bi-chevron-right"></i></button></div>
         </article>`;
     };
@@ -264,13 +262,13 @@ if (page) {
         if (!results.contains(modal) || results.classList.contains('d-none')) return;
         modal.querySelector('#adminFlightDetailsTitle').textContent = `${criteria.origin || segments[0]?.origin || ''} to ${criteria.destination || segments.at(-1)?.destination || ''} flight details`;
         modal.querySelector('[data-flight-modal-body]').innerHTML = `
-            <div class="flight-modal-summary">${airlineLogoMarkup(airline)}<div><strong>${escapeHtml(airlineNames[airline] || airline)}</strong><span>${segments.length} flight segment${segments.length === 1 ? '' : 's'} · ${money(offer.price.total_minor, offer.price.currency)}</span></div><span class="${offer.refundable ? 'is-refundable' : ''}">${offer.refundable ? 'Refundable fare available' : 'Non-refundable fare'}</span></div>
+            <div class="flight-modal-summary">${airlineLogoMarkup(airline)}<div><strong>${escapeHtml(airlineName(airline))}</strong><span>${segments.length} flight segment${segments.length === 1 ? '' : 's'} · ${money(offer.price.total_minor, offer.price.currency)}</span></div><span class="${offer.refundable ? 'is-refundable' : ''}">${offer.refundable ? 'Refundable fare available' : 'Non-refundable fare'}</span></div>
             <div class="flight-modal-itinerary">${segments.map((segment, index) => {
                 const layover = layoverMinutes(segments, index);
                 return `<section class="flight-modal-segment">
-                    <div class="flight-modal-segment-heading">${airlineLogoMarkup(segment.marketing_airline || airline, true)}<div><strong>${escapeHtml(airlineNames[segment.marketing_airline] || airlineNames[airline] || segment.marketing_airline || airline)}</strong><span>Flight ${escapeHtml(segment.flight_number)}${segment.operating_airline && segment.operating_airline !== segment.marketing_airline ? ` · Operated by ${escapeHtml(airlineNames[segment.operating_airline] || segment.operating_airline)}` : ''}</span></div></div>
+                    <div class="flight-modal-segment-heading">${airlineLogoMarkup(segment.marketing_airline || airline, true)}<div><strong>${escapeHtml(airlineName(segment.marketing_airline || airline))}</strong><span>Flight ${escapeHtml(segment.flight_number)}${segment.operating_airline && segment.operating_airline !== segment.marketing_airline ? ` · Operated by ${escapeHtml(airlineName(segment.operating_airline))}` : ''}</span></div></div>
                     <div class="flight-modal-route"><div><time>${time(segment.departure_at)}</time><strong>${airportLabel(segment.origin)}</strong><small>${dateTime(segment.departure_at)}</small></div><div class="flight-modal-duration"><span>${duration(segmentMinutes(segment))}</span><i></i><small>${Number(segment.stops || 0) ? `${segment.stops} technical stop${Number(segment.stops) === 1 ? '' : 's'}` : 'Nonstop'}</small></div><div class="text-end"><time>${time(segment.arrival_at)}</time><strong>${airportLabel(segment.destination)}</strong><small>${dateTime(segment.arrival_at)}</small></div></div>
-                    <div class="flight-modal-facts"><div><small>Airline</small><strong>${escapeHtml(airlineNames[segment.marketing_airline] || segment.marketing_airline || airline)}</strong></div><div><small>Flight number</small><strong>${escapeHtml(segment.flight_number)}</strong></div><div><small>Aircraft</small><strong>${escapeHtml(segment.equipment || 'Not provided')}</strong></div><div><small>Cabin</small><strong>${escapeHtml(String(segment.cabin || criteria.cabin || 'Economy').replaceAll('_', ' '))}</strong></div></div>
+                    <div class="flight-modal-facts"><div><small>Airline</small><strong>${escapeHtml(airlineName(segment.marketing_airline || airline))}</strong></div><div><small>Flight number</small><strong>${escapeHtml(segment.flight_number)}</strong></div><div><small>Aircraft</small><strong>${escapeHtml(segment.equipment || 'Not provided')}</strong></div><div><small>Cabin</small><strong>${escapeHtml(String(segment.cabin || criteria.cabin || 'Economy').replaceAll('_', ' '))}</strong></div></div>
                     <div class="flight-modal-amenities"><h3>Amenities and fare information</h3>${amenityMarkup(segment)}</div>
                     ${layover ? `<div class="flight-layover"><i class="bi bi-hourglass-split"></i><span><strong>${duration(layover)} layover in ${airportLabel(segment.destination)}</strong><small>Your baggage is normally transferred by the airline; confirm during revalidation.</small></span></div>` : ''}
                 </section>`;
@@ -288,7 +286,7 @@ if (page) {
         const panel = results.querySelector('#adminFarePanel');
         const airline = summary.offer.validating_airline || summary.first?.marketing_airline || '—';
         panel.querySelector('#adminFarePanelTitle').textContent = `Select a fare to ${summary.last.destination}`;
-        panel.querySelector('[data-fare-panel-body]').innerHTML = `<div class="fare-panel-flight"><div>${airlineLogoMarkup(airline, true)}<span><strong>${escapeHtml(airlineNames[airline] || airline)}</strong><small>${time(summary.first.departure_at)}–${time(summary.last.arrival_at)} · ${duration(summary.durationMinutes)} · ${stopLabel(summary.stops)}</small></span></div><p>${summary.fares.length} fare option${summary.fares.length === 1 ? '' : 's'} available for this itinerary.</p></div><div class="fare-option-list">${summary.fares.map((offer, index) => {
+        panel.querySelector('[data-fare-panel-body]').innerHTML = `<div class="fare-panel-flight"><div>${airlineLogoMarkup(airline, true)}<span><strong>${escapeHtml(airlineName(airline))}</strong><small>${time(summary.first.departure_at)}–${time(summary.last.arrival_at)} · ${duration(summary.durationMinutes)} · ${stopLabel(summary.stops)}</small></span></div><p>${summary.fares.length} fare option${summary.fares.length === 1 ? '' : 's'} available for this itinerary.</p></div><div class="fare-option-list">${summary.fares.map((offer, index) => {
             const first = offer.segments[0] || {};
             const bags = first.checked_baggage_pieces;
             return `<article class="fare-option-card"><div class="fare-option-price"><span>${index === 0 && summary.fares.length > 1 ? 'Lowest fare' : 'Available fare'}</span><strong>${money(offer.price.total_minor, offer.price.currency)}</strong><small>${criteria.trip_type === 'one_way' ? 'One-way' : 'Roundtrip'} per traveller</small></div><h3>${escapeHtml(fareTitle(offer))}</h3><ul><li><i class="bi bi-${bags !== null && bags !== undefined ? 'check-circle-fill' : 'info-circle'}"></i>${bags !== null && bags !== undefined ? `${bags} checked bag${Number(bags) === 1 ? '' : 's'} included` : 'Checked baggage allowance not provided'}</li><li><i class="bi bi-${offer.refundable ? 'check-circle-fill' : 'x-circle'}"></i>${offer.refundable ? 'Refundable fare' : 'Non-refundable fare'}</li><li><i class="bi bi-person-check"></i>${first.seats_available !== null && first.seats_available !== undefined ? `${first.seats_available} seats shown in this booking class` : 'Seat availability not provided'}</li></ul><button class="btn btn-karossy w-100" type="button" data-choose-offer="${escapeHtml(offer.id)}">Select this fare</button></article>`;
@@ -309,7 +307,7 @@ if (page) {
         progress.classList.remove('d-none');
         result.classList.add('d-none');
         result.innerHTML = '';
-        modalElement.querySelector('[data-revalidation-airline]').textContent = `Confirming availability and the latest fare with ${airlineNames[airline] || airline || 'the airline'}…`;
+        modalElement.querySelector('[data-revalidation-airline]').textContent = `Confirming availability and the latest fare with ${airlineName(airline || 'the airline')}…`;
 
         panel.addEventListener('hidden.bs.offcanvas', () => modal.show(), { once: true });
         panelInstance.hide();
@@ -477,9 +475,6 @@ if (page) {
                 Modal.getInstance(results.querySelector('#adminFlightRevalidationModal'))?.hide();
             }
         });
-        results.addEventListener('error', event => {
-            handleAirlineLogoError(event.target);
-        }, true);
         document.addEventListener('keydown', event => {
             if (event.key === 'Escape' && results.classList.contains('mobile-filters-open')) {
                 results.classList.remove('mobile-filters-open');
@@ -527,6 +522,7 @@ if (page) {
             const body = contentType.includes('application/json') ? await response.json() : null;
             if (!response.ok || !body) throw new Error('flight-search-unavailable');
             offers = body.data?.offers || [];
+            airlineNames = body.data?.airline_names || {};
             if (publicSummary && query) updatePublicSummary(searchCriteria, query);
             setPublicSearchState('complete', offers.length ? 'Your flight options are ready.' : 'Search complete. No live flights were returned for these dates.');
             if (!offers.length) {

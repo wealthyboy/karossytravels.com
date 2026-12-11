@@ -2,6 +2,7 @@
 
 namespace App\Travel;
 
+use App\Models\Airline;
 use App\Models\AnalyticsEvent;
 use App\Models\FlightSearch;
 use App\Travel\Contracts\FlightProvider;
@@ -156,6 +157,31 @@ final class FlightSearchService
             'search_id' => $search->id,
             'currency' => data_get($offers, '0.price.currency', $criteria['currency']),
             'offers' => $offers,
+            'airline_names' => $this->airlineNames($offers, $providerOffers),
         ];
+    }
+
+    private function airlineNames(array $offers, array $providerOffers): array
+    {
+        $codes = collect($offers)->flatMap(fn (array $offer): array => [
+            $offer['validating_airline'],
+            ...array_column($offer['segments'], 'marketing_airline'),
+            ...array_column($offer['segments'], 'operating_airline'),
+        ])->filter()->unique()->values();
+
+        if ($codes->isEmpty()) {
+            return [];
+        }
+
+        $names = Airline::query()->whereIn('code', $codes)->pluck('name', 'code')->all();
+        foreach ($providerOffers as $offer) {
+            foreach ($offer['carrier_names'] ?? [] as $code => $name) {
+                if (is_string($name) && trim($name) !== '' && strcasecmp(trim($name), (string) $code) !== 0) {
+                    $names[$code] ??= trim($name);
+                }
+            }
+        }
+
+        return $names;
     }
 }

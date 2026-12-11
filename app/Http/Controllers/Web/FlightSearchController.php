@@ -35,7 +35,7 @@ final class FlightSearchController extends Controller
 
         return ApiResponse::success(
             $request,
-            ['offers' => $result['offers']],
+            ['offers' => $result['offers'], 'airline_names' => $result['airline_names']],
             [
                 'currency' => $result['currency'],
                 'search_id' => $result['search_id'],

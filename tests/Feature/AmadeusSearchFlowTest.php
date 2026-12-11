@@ -21,6 +21,39 @@ final class AmadeusSearchFlowTest extends TestCase
         return [["markup"], ["markdown"]];
     }
 
+    public function test_public_results_include_catalog_and_supplier_airline_names(): void
+    {
+        config([
+            'services.travel.provider' => 'amadeus_sandbox',
+            'amadeus' => ['environment' => 'sandbox', 'client_id' => 'test', 'client_secret' => 'test'],
+        ]);
+        $fixture = json_decode(file_get_contents(base_path('tests/Fixtures/amadeus/search.json')), true);
+        $raw = $fixture['data'][0];
+        $raw['validatingAirlineCodes'] = ['UN'];
+        $raw['itineraries'][0]['segments'][0]['carrierCode'] = 'QI';
+        $raw['itineraries'][0]['segments'][0]['operating']['carrierCode'] = 'KP';
+        Http::preventStrayRequests();
+        Http::fake([
+            '*/security/oauth2/token' => Http::response(['access_token' => 'token', 'expires_in' => 1799]),
+            '*/v2/shopping/flight-offers' => Http::response([
+                'data' => [$raw],
+                'dictionaries' => ['carriers' => ['KP' => 'ASKY Airlines', 'UA' => 'United Airlines']],
+            ]),
+        ]);
+
+        $this->postJson(route('flights.search.store'), [
+            'origin' => 'LOS', 'destination' => 'LHR', 'departure_date' => now()->addWeek()->toDateString(),
+            'trip_type' => 'one_way', 'cabin' => 'economy', 'adults' => 1, 'children' => 0, 'infants' => 0,
+            'currency' => 'NGN', 'session_id' => '00000000-0000-4000-8000-000000000001',
+        ])->assertOk()
+            ->assertJsonPath('data.airline_names.UN', 'United Nigeria Airlines')
+            ->assertJsonPath('data.airline_names.QI', 'Ibom Air')
+            ->assertJsonPath('data.airline_names.KP', 'ASKY Airlines')
+            ->assertJsonMissingPath('data.airline_names.UA')
+            ->assertJsonPath('data.offers.0.validating_airline', 'UN')
+            ->assertJsonPath('data.offers.0.segments.0.marketing_airline', 'QI');
+    }
+
     #[\PHPUnit\Framework\Attributes\DataProvider("adjustments")]
     public function test_search_revalidation_and_local_request_preserve_supplier_price(string $adjustment): void
     {

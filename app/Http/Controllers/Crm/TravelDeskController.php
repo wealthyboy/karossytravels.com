@@ -27,7 +27,7 @@ final class TravelDeskController extends Controller
         try {
             $result = $service->search($request->validated());
 
-            return ApiResponse::success($request, ['offers' => $result['offers']], [
+            return ApiResponse::success($request, ['offers' => $result['offers'], 'airline_names' => $result['airline_names']], [
                 'currency' => $result['currency'],
                 'search_id' => $result['search_id'],
                 'offer_count' => count($result['offers']),

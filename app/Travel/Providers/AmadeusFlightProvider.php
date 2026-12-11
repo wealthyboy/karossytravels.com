@@ -24,7 +24,17 @@ final class AmadeusFlightProvider implements FlightProvider
     public function search(array $criteria): array
     {
         $response = $this->client->search($this->builder->build($criteria));
+        $carrierNames = (array) data_get($response, 'dictionaries.carriers', []);
 
-        return array_map(fn (array $offer) => $this->mapper->map($offer), $response['data'] ?? []);
+        return array_map(function (array $offer) use ($carrierNames): array {
+            $mapped = $this->mapper->map($offer);
+            $codes = [
+                $mapped['validating_airline'],
+                ...array_column($mapped['segments'], 'marketing_airline'),
+                ...array_column($mapped['segments'], 'operating_airline'),
+            ];
+
+            return [...$mapped, 'carrier_names' => array_intersect_key($carrierNames, array_fill_keys($codes, true))];
+        }, $response['data'] ?? []);
     }
 }
