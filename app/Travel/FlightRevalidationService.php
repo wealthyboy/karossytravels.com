@@ -26,7 +26,7 @@ final class FlightRevalidationService
     ) {}
 
     /** @return array<string, mixed> */
-    public function revalidate(TravelOffer $offer): array
+    public function revalidate(TravelOffer $offer, bool $recordAnalytics = true): array
     {
         $offer->loadMissing('flightSearch');
         abort_if($offer->expires_at->isPast(), 410, 'This fare has expired. Please search again.');
@@ -121,15 +121,17 @@ final class FlightRevalidationService
             ]);
         });
 
-        AnalyticsEvent::create([
-            'event' => 'flight_offer_revalidated',
-            'service' => 'flights',
-            'funnel_step' => 'revalidated',
-            'session_id' => $offer->flightSearch->session_id,
-            'source' => $offer->provider,
-            'properties' => ['offer_id' => $offer->id, 'price_changed' => $before !== $offer->fresh()->selling_total_minor],
-            'occurred_at' => now(),
-        ]);
+        if ($recordAnalytics) {
+            AnalyticsEvent::create([
+                'event' => 'flight_offer_revalidated',
+                'service' => 'flights',
+                'funnel_step' => 'revalidated',
+                'session_id' => $offer->flightSearch->session_id,
+                'source' => $offer->provider,
+                'properties' => ['offer_id' => $offer->id, 'price_changed' => $before !== $offer->fresh()->selling_total_minor],
+                'occurred_at' => now(),
+            ]);
+        }
 
         $offer->refresh();
 

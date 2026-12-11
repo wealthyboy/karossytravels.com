@@ -7,6 +7,7 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use App\Http\Middleware\AddApiRequestId;
 use App\Http\Middleware\AuthenticateMobileToken;
+use App\Support\PublicCookieConsent;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -18,6 +19,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->api(append: [AddApiRequestId::class]);
         $middleware->validateCsrfTokens(except: ['webhooks/paystack']);
+        $middleware->encryptCookies(except: [PublicCookieConsent::NAME]);
         $middleware->alias([
             'admin.hidden' => HideAdminFromGuests::class,
             'permission' => RequirePermission::class,

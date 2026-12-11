@@ -41,10 +41,12 @@
     <div class="container public-flight-results-container"
          data-public-flight-results-page
          data-search-url="{{ route('flights.search.store') }}"
-         data-charter-contact="{{ config('travel.support.email') }}"
          data-review-url-template="{{ route('flights.review', ['offer' => '__OFFER__']) }}"
          data-revalidate-url-template="{{ route('flights.offers.revalidate', ['offer' => '__OFFER__']) }}">
         <script type="application/json" data-flight-search-criteria>@json($criteria)</script>
+        <template data-flight-charter-ad>
+            @include('partials.charter-ad', ['class' => 'flight-results-ad'])
+        </template>
 
         @if(session('warning'))<div class="alert alert-warning mb-3"><i class="bi bi-clock-history me-2"></i>{{ session('warning') }}</div>@endif
 

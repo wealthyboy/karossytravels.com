@@ -122,8 +122,8 @@ final class PublicNavigationTest extends TestCase
             ->assertSee('$1,485')
             ->assertSee('origin=LOS', false)
             ->assertSee('destination=LHR', false)
-            ->assertSee('Request a charter')
-            ->assertSee('subject=Charter%20flight%20request', false);
+            ->assertSee('Do you want to charter a flight in Nigeria?')
+            ->assertSee('href="tel:+2347061382134"', false);
 
         $this->get(route('flights.results', [
             'origin' => $offer->origin_airport,
@@ -191,25 +191,15 @@ final class PublicNavigationTest extends TestCase
             ->assertDontSee('home-study-globe');
     }
 
-    public function test_homepage_charter_feature_keeps_partner_and_contact_links(): void
+    public function test_homepage_charter_feature_shows_the_nigeria_charter_phone(): void
     {
-        config(['travel.support.email' => 'charter@example.com']);
         $this->get(route('home'))->assertOk()
             ->assertSee('aria-labelledby="home-charter-title"', false)
-            ->assertSeeInOrder(['Private charter flights', 'Private flights,', 'your way.', 'GYRO AIR'])
-            ->assertSee('images/gyro-air/aircraft.jpg', false)
-            ->assertSee('images/gyro-air/cockpit.jpg', false)
-            ->assertSee('Gyro Air private jet parked on the apron')
-            ->assertSee('Show aircraft photo')
-            ->assertSee('Show cockpit photo')
-            ->assertSee('data-gyro-gallery-status', false)
-            ->assertSee('data-gyro-gallery-slide', false)
-            ->assertSee('Pause Gyro Air slideshow')
-            ->assertSee('aria-roledescription="carousel"', false)
+            ->assertSeeInOrder(['Private charter flights', 'Do you want to charter a flight in Nigeria?', 'Call +234 706 138 2134'])
+            ->assertSee('images/ads/charter-private-jet-traveller.jpg', false)
             ->assertSee('href="tel:+2347061382134"', false)
-            ->assertSee('mailto:charter@example.com?subject=Charter%20flight%20request', false)
-            ->assertSee('Dedicated travel specialist')
-            ->assertSee('Email our charter desk');
+            ->assertDontSee('Gyro Air')
+            ->assertDontSee('GYRO AIR');
     }
 
     public function test_guest_can_securely_find_booking_with_reference_and_email(): void

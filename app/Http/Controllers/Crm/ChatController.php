@@ -73,7 +73,12 @@ final class ChatController extends Controller
     {
         abort_unless($access->canRead($request->user(), $room), 403);
 
-        return $room->load(['members:id,name', 'assignee:id,name']);
+        $room->load(['members:id,name', 'assignee:id,name']);
+        if ($access->staff($request->user()) && $room->kind === 'customer') {
+            $room->makeVisible('guest_phone');
+        }
+
+        return $room;
     }
 
     public function messages(Request $request, CrmChatRoom $room, ChatAccess $access)
@@ -141,11 +146,17 @@ final class ChatController extends Controller
         return $room->load('members:id,name');
     }
 
-    public function update(Request $request, CrmChatRoom $room, ChatAccess $access)
+    public function update(Request $request, CrmChatRoom $room, ChatAccess $access, ChatRouter $router)
     {
         abort_unless($access->staff($request->user()) && $access->canRead($request->user(), $room) && ($room->created_by === $request->user()->id || $room->assigned_user_id === $request->user()->id || $request->user()->hasPermission('team.manage')), 403);
         $data = $request->validate(['status' => ['required', Rule::in(['open', 'closed'])]]);
+        if ($room->kind === 'customer' && $room->status === 'closed' && $data['status'] === 'open') {
+            $data['assigned_user_id'] = null;
+        }
         $room->update($data);
+        if ($room->kind === 'customer') {
+            $room = $router->assign($room);
+        }
 
         return $room;
     }

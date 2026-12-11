@@ -19,7 +19,7 @@ final class HotelSearchService
     ) {}
 
     /** @param array<string, mixed> $criteria */
-    public function search(array $criteria): array
+    public function search(array $criteria, bool $recordAnalytics = true): array
     {
         $criteria['children_ages'] = array_map('intval', $criteria['children_ages'] ?? []);
         $startedAt = hrtime(true);
@@ -75,14 +75,16 @@ final class HotelSearchService
             return [$search, $offers];
         });
 
-        AnalyticsEvent::create([
-            'event' => 'hotel_search_completed', 'service' => 'hotels', 'funnel_step' => 'search_results',
-            'session_id' => $criteria['session_id'], 'source' => $this->provider->name(),
-            'properties' => [
-                'destination_code' => $criteria['destination_code'], 'search_id' => $search->id,
-                'result_count' => count($offers), 'duration_ms' => $durationMs,
-            ], 'occurred_at' => now(),
-        ]);
+        if ($recordAnalytics) {
+            AnalyticsEvent::create([
+                'event' => 'hotel_search_completed', 'service' => 'hotels', 'funnel_step' => 'search_results',
+                'session_id' => $criteria['session_id'], 'source' => $this->provider->name(),
+                'properties' => [
+                    'destination_code' => $criteria['destination_code'], 'search_id' => $search->id,
+                    'result_count' => count($offers), 'duration_ms' => $durationMs,
+                ], 'occurred_at' => now(),
+            ]);
+        }
 
         $this->travelLogger->record('hotel', 'search', $this->provider->name(), $criteria, [
             'search_id' => $search->id,

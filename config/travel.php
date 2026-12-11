@@ -7,6 +7,10 @@ return [
         'phone' => env('TRAVEL_SUPPORT_PHONE'),
         'whatsapp' => env('TRAVEL_WHATSAPP_PHONE', env('TRAVEL_SUPPORT_PHONE')),
     ],
+    'charter' => [
+        'phone' => '+2347061382134',
+        'phone_label' => '+234 706 138 2134',
+    ],
     'features' => [
         'flights' => true,
         'hotels' => false,

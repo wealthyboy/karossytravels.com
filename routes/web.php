@@ -148,7 +148,16 @@ Route::middleware('guest')->group(function (): void {
     Route::get('/reset-password/{token}', [NewPasswordController::class, 'create'])->name('password.reset');
     Route::post('/reset-password', [NewPasswordController::class, 'store'])->middleware('throttle:5,1')->name('password.update');
 });
-// Function-only customer chat API, using the existing signed-in customer session.
+Route::prefix('support/live-chat')->as('visitor-chat.')->middleware('throttle:visitor-chat')->group(function () {
+    $chat = \App\Http\Controllers\Web\VisitorChatController::class;
+    Route::get('/', [$chat, 'show'])->block(10, 10)->name('show');
+    Route::post('/', [$chat, 'start'])->middleware('throttle:visitor-chat-start')->block(10, 10)->name('start');
+    Route::post('/rooms/{room}/messages', [$chat, 'send'])->middleware('throttle:visitor-chat-send')->block(10, 10)->name('send');
+    Route::post('/rooms/{room}/close', [$chat, 'close'])->block(10, 10)->name('close');
+    Route::get('/files/{file}', [$chat, 'download'])->name('files');
+});
+
+// Customer chat API for signed-in accounts.
 Route::prefix('support/chat')->as('support.chat.')->middleware(['auth', 'throttle:120,1'])->group(function () {
     $chat = \App\Http\Controllers\Crm\ChatController::class;
     Route::get('/rooms', [$chat, 'index'])->name('index');

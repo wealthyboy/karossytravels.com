@@ -31,9 +31,10 @@ document.addEventListener('keydown', event => {
     document.body.classList.remove('mobile-public-filters-active');
 });
 import './hotel-results';
+import './visitor-chat';
+import './cookie-preferences';
 import './passport-scanner';
 import './service-enquiries';
-import './gyro-gallery';
 import './flight-promotions';
 
 // Blade page scripts use Bootstrap's programmatic modal API after the Vite

@@ -57,7 +57,7 @@
             @foreach($navigationGroups as $group)
                 @php($groupActive = collect($group['items'])->contains(fn (array $item): bool => isset($item['route']) ? $route === $item['route'] : $workspace === $item['module']))
                 <section class="crm-nav-group {{ $groupActive ? 'is-open' : '' }}" data-crm-nav-group>
-                    <button type="button" class="crm-nav-group-toggle" data-crm-nav-toggle aria-expanded="{{ $groupActive ? 'true' : 'false' }}"><i class="bi {{ $group['icon'] }}"></i><span>{{ $group['label'] }}</span><i class="bi bi-chevron-down crm-nav-chevron"></i></button>
+                    <button type="button" class="crm-nav-group-toggle" data-crm-nav-toggle aria-expanded="{{ $groupActive ? 'true' : 'false' }}"><i class="bi {{ $group['icon'] }}"></i><span>{{ $group['label'] }}</span>@if($group['label'] === 'Communications')<small class="badge text-bg-primary" data-crm-chat-count hidden></small>@endif<i class="bi bi-chevron-down crm-nav-chevron"></i></button>
                     <div class="crm-nav-group-items">
                         @foreach($group['items'] as $item)
                             @php($active = isset($item['route']) ? $route === $item['route'] : $workspace === $item['module'])
@@ -87,7 +87,17 @@
     let lastActivity = Date.now();
     ['pointerdown','keydown','scroll','touchstart'].forEach(event => window.addEventListener(event, () => { lastActivity = Date.now(); }, {passive:true}));
     async function heartbeat() {
-        try { await fetch(@json(route('crm.presence')), {method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':@json(csrf_token())}, body:JSON.stringify({active:document.visibilityState === 'visible' && Date.now()-lastActivity<300000})}); } catch (_) {}
+        try {
+            const response = await fetch(@json(route('crm.presence')), {method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':@json(csrf_token())}, body:JSON.stringify({active:document.visibilityState === 'visible' && Date.now()-lastActivity<300000})});
+            if (!response.ok) return;
+            const count = Number(response.headers.get('X-CRM-Open-Chats')) || 0;
+            const badge = document.querySelector('[data-crm-chat-count]');
+            if (badge) {
+                badge.textContent = String(count);
+                badge.setAttribute('aria-label', count + ' assigned customer chats');
+                badge.hidden = count === 0;
+            }
+        } catch (_) {}
     }
     heartbeat(); setInterval(heartbeat,30000);
 })();

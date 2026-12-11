@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
+use App\Support\PublicCookieConsent;
 use App\Models\TravelOffer;
 use App\Travel\FlightRevalidationService;
 use Illuminate\Http\JsonResponse;
@@ -14,7 +15,7 @@ final class FlightRevalidationController extends Controller
     public function __invoke(Request $request, TravelOffer $offer, FlightRevalidationService $service): JsonResponse
     {
         try {
-            $result = $service->revalidate($offer);
+            $result = $service->revalidate($offer, PublicCookieConsent::allowsAnalytics($request));
 
             return response()->json([
                 'data' => [

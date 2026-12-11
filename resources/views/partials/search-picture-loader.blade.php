@@ -10,10 +10,12 @@
         <div class="modal-content">
             <div class="modal-body public-flight-search-promo">
                 <div class="public-flight-search-promo-media">
-                    <img src="{{ asset('images/gyro-air/aircraft.jpg') }}" alt="Gyro Air private jet parked on the apron" width="2364" height="1578" decoding="async">
+                    <img src="{{ asset('images/ads/charter-private-jet-traveller.jpg') }}" alt="" width="2006" height="784" decoding="async">
                     <div class="public-flight-search-promo-shade" aria-hidden="true"></div>
-                    <span class="public-flight-search-sponsored">Karossy charter partner</span>
-                    <div class="public-flight-search-promo-brand"><strong>GYRO AIR</strong><small>Private flights, planned around you.</small></div>
+                    <div class="public-flight-search-charter">
+                        <strong>Do you want to charter a flight in Nigeria?</strong>
+                        <a href="tel:{{ config('travel.charter.phone') }}">Call {{ config('travel.charter.phone_label') }}</a>
+                    </div>
                     <div class="public-flight-loader-image-progress">
                         <div class="public-flight-loader-progress-meta"><span><i aria-hidden="true"></i><strong data-public-search-phase>Search in progress</strong></span><small>{{ $hotel ? 'Live rooms & availability' : 'Live fares & availability' }}</small></div>
                         <div class="public-search-progress public-flight-loader-progress" role="progressbar" aria-label="{{ $hotel ? 'Hotel' : 'Flight' }} search in progress" aria-valuetext="{{ $hotel ? 'Searching live hotel availability' : 'Searching live airline availability' }}" @if($hotel) data-public-hotel-progress @else data-public-flight-progress @endif><span></span></div>

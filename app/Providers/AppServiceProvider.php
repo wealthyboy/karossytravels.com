@@ -99,6 +99,15 @@ class AppServiceProvider extends ServiceProvider
         });
         RateLimiter::for('login', fn (Request $request) => Limit::perMinute(5)->by(strtolower((string) $request->input('email')).'|'.$request->ip()));
         RateLimiter::for('registration', fn (Request $request) => Limit::perMinute(3)->by($request->ip()));
+        RateLimiter::for('visitor-chat', fn (Request $request) => [
+            Limit::perMinute(60)->by('session:'.$request->session()->getId()),
+            Limit::perMinute(600)->by('ip:'.$request->ip()),
+        ]);
+        RateLimiter::for('visitor-chat-start', fn (Request $request) => [
+            Limit::perMinute(6)->by('session:'.$request->session()->getId()),
+            Limit::perMinute(60)->by('ip:'.$request->ip()),
+        ]);
+        RateLimiter::for('visitor-chat-send', fn (Request $request) => Limit::perMinute(30)->by($request->session()->getId()));
         Paginator::useBootstrapFive();
     }
 }

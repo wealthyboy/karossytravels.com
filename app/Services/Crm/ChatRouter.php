@@ -10,20 +10,46 @@ final class ChatRouter
 {
     public function assign(CrmChatRoom $room): CrmChatRoom
     {
-        return DB::transaction(function () use ($room) {
-            $room = CrmChatRoom::whereKey($room->id)->lockForUpdate()->firstOrFail();
-            if ($room->assigned_user_id || $room->status === 'closed' || $room->kind !== 'customer') {
-                return $room;
-            }
-            $agent = app(AvailableStaff::class)->messagingQuery()->orderBy('id')->lockForUpdate()->get()
-                ->sortBy(fn ($user) => CrmChatRoom::where('assigned_user_id', $user->id)->where('kind', 'customer')->where('status', 'open')->count())->first();
-            if ($agent) {
-                $room->update(['assigned_user_id' => $agent->id]);
-                $room->members()->syncWithoutDetaching([$agent->id]);
-                CrmActivity::create(['assigned_user_id' => $agent->id, 'type' => 'note', 'subject' => 'Customer chat assigned', 'occurred_at' => now(), 'metadata' => ['room_id' => $room->id]]);
+        $this->routeWaiting();
+
+        return $room->refresh();
+    }
+
+    public function routeWaiting(): void
+    {
+        DB::transaction(function (): void {
+            $agents = app(AvailableStaff::class)->messagingQuery()
+                ->orderBy('id')->lockForUpdate()->pluck('id');
+            $open = CrmChatRoom::query()->where('kind', 'customer')->where('status', 'open');
+            (clone $open)->whereNotNull('guest_phone')->whereNotNull('assigned_user_id')
+                ->whereDoesntHave('assignee.staffSessions', fn ($sessions) => $sessions
+                    ->whereNull('ended_at')->where('last_seen_at', '>=', now()->subSeconds(90)))
+                ->update(['assigned_user_id' => null]);
+
+            if ($agents->isEmpty()) {
+                return;
             }
 
-            return $room;
-        });
+            $busy = (clone $open)->whereIn('assigned_user_id', $agents)->lockForUpdate()->pluck('assigned_user_id');
+            $free = $agents->diff($busy)->values();
+            if ($free->isEmpty()) {
+                return;
+            }
+
+            $waiting = $open->whereNull('assigned_user_id')
+                ->orderBy('created_at')->orderBy('id')->limit($free->count())->lockForUpdate()->get();
+            foreach ($waiting as $index => $room) {
+                $agentId = $free[$index];
+                $room->update(['assigned_user_id' => $agentId]);
+                $room->members()->syncWithoutDetaching([$agentId]);
+                CrmActivity::create([
+                    'assigned_user_id' => $agentId,
+                    'type' => 'note',
+                    'subject' => 'Customer chat assigned',
+                    'occurred_at' => now(),
+                    'metadata' => ['room_id' => $room->id],
+                ]);
+            }
+        }, 3);
     }
 }

@@ -159,6 +159,8 @@
 @if($whatsappUrl)
     <a class="public-whatsapp-float" href="{{ $whatsappUrl }}" target="_blank" rel="noopener noreferrer" aria-label="Chat with Karossy Travels on WhatsApp" title="Chat with us on WhatsApp"><i class="bi bi-whatsapp"></i></a>
 @endif
+@include('partials.visitor-chat')
+@include('partials.cookie-preferences')
 <footer class="public-footer">
     <div class="container public-container">
         <div class="public-footer-grid">
@@ -172,7 +174,7 @@
             <div><h2>Support</h2><nav><a href="{{ route('help-centre') }}">Help centre</a><a href="{{ route('contact') }}">Contact us</a><a href="{{ route('manage-booking.index') }}">Manage booking</a>@auth<a href="{{ route('account.bookings.index') }}">My bookings</a>@endauth<a href="{{ route('cancellation-support') }}">Cancellation support</a></nav></div>
             <div><h2>Company</h2><nav><a href="{{ route('about') }}">About Karossy</a><a href="{{ route('business-travel') }}">Business travel</a><a href="{{ route('partners') }}">Partner with us</a><a href="{{ route('study-program') }}#study-enquiry">Study abroad</a><a href="{{ route('careers') }}">Careers</a></nav></div>
         </div>
-        <div class="public-footer-bottom"><span>© {{ date('Y') }} Karossy Travels and Tours Limited. All rights reserved.</span><span>IATA certified · Travel better. Travel confidently.</span></div>
+        <div class="public-footer-bottom"><span>© {{ date('Y') }} Karossy Travels and Tours Limited. All rights reserved.</span><button type="button" class="public-footer-cookies" data-cookie-settings>Cookie preferences</button><span>IATA certified · Travel better. Travel confidently.</span></div>
     </div>
 </footer>
 @stack('scripts')

@@ -24,7 +24,7 @@ final class FlightSearchService
      * @param  array<string, mixed>  $criteria
      * @return array<string, mixed>
      */
-    public function search(array $criteria): array
+    public function search(array $criteria, bool $recordAnalytics = true): array
     {
         if (($criteria['trip_type'] ?? null) === 'multi_city') {
             $segments = array_values($criteria['segments'] ?? []);
@@ -128,23 +128,25 @@ final class FlightSearchService
             return [$search, $offers];
         });
 
-        AnalyticsEvent::create([
-            'event' => 'flight_search_completed',
-            'service' => 'flights',
-            'funnel_step' => 'search_results',
-            'session_id' => $criteria['session_id'],
-            'source' => $this->provider->name(),
-            'properties' => [
-                'origin' => $criteria['origin'],
-                'destination' => $criteria['destination'],
-                'trip_type' => $criteria['trip_type'],
-                'cabin' => $criteria['cabin'],
-                'search_id' => $search->id,
-                'result_count' => count($offers),
-                'duration_ms' => $durationMs,
-            ],
-            'occurred_at' => now(),
-        ]);
+        if ($recordAnalytics) {
+            AnalyticsEvent::create([
+                'event' => 'flight_search_completed',
+                'service' => 'flights',
+                'funnel_step' => 'search_results',
+                'session_id' => $criteria['session_id'],
+                'source' => $this->provider->name(),
+                'properties' => [
+                    'origin' => $criteria['origin'],
+                    'destination' => $criteria['destination'],
+                    'trip_type' => $criteria['trip_type'],
+                    'cabin' => $criteria['cabin'],
+                    'search_id' => $search->id,
+                    'result_count' => count($offers),
+                    'duration_ms' => $durationMs,
+                ],
+                'occurred_at' => now(),
+            ]);
+        }
 
         $this->travelLogger->record('flight', 'search', $this->provider->name(), $criteria, [
             'search_id' => $search->id,

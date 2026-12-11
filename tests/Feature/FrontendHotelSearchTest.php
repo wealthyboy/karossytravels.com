@@ -47,7 +47,7 @@ final class FrontendHotelSearchTest extends TestCase
             ->assertSee('Finding the right stays')
             ->assertSee('class="modal fade public-hotel-search-modal"', false)
             ->assertSee('data-public-picture-loader', false)
-            ->assertSee('images/gyro-air/aircraft.jpg', false)
+            ->assertSee('images/ads/charter-private-jet-traveller.jpg', false)
             ->assertSee('public-flight-loader-image-progress')
             ->assertSee('aria-describedby="publicHotelSearchModalNote"', false)
             ->assertSee(route('hotels.search.store'), false)
@@ -65,6 +65,7 @@ final class FrontendHotelSearchTest extends TestCase
             ->assertJsonPath('meta.offer_count', 1);
         $this->assertStringContainsString('Karossy Grand Hotel', $search->json('data.html'));
         $this->assertStringContainsString('View rooms', $search->json('data.html'));
+        $this->assertSame(2, substr_count($search->json('data.html'), 'href="tel:+2347061382134"'));
 
         $this->assertDatabaseHas('hotel_searches', [
             'destination_code' => 'LOS',

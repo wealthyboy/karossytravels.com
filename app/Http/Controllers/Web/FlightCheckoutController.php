@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
+use App\Support\PublicCookieConsent;
 use App\Http\Requests\StoreFlightTravellersRequest;
 use App\Models\Customer;
 use App\Models\Addon;
@@ -47,7 +48,7 @@ final class FlightCheckoutController extends Controller
     ): View|RedirectResponse {
         if (! $offer->last_validated_at || $offer->last_validated_at->lt(now()->subMinutes(15))) {
             try {
-                $revalidation->revalidate($offer);
+                $revalidation->revalidate($offer, PublicCookieConsent::allowsAnalytics($request));
             } catch (Throwable $exception) {
                 report($exception);
 
@@ -170,7 +171,7 @@ final class FlightCheckoutController extends Controller
         }
 
         try {
-            $validation = $revalidation->revalidate($offer);
+            $validation = $revalidation->revalidate($offer, PublicCookieConsent::allowsAnalytics($request));
         } catch (Throwable $exception) {
             report($exception);
             $travelLogger->record('flight', 'revalidation', $offer->provider, ['offer_id' => $offer->id], [], [
@@ -552,7 +553,7 @@ final class FlightCheckoutController extends Controller
             abort_if(! empty($validated['addons']), 422, 'Add-ons are unavailable for this hold request.');
             if ($offer->provider === 'amadeus') {
                 try {
-                    $revalidation->revalidate($offer);
+                    $revalidation->revalidate($offer, PublicCookieConsent::allowsAnalytics($request));
                 } catch (Throwable $exception) {
                     report($exception);
 
@@ -570,7 +571,7 @@ final class FlightCheckoutController extends Controller
         $departureDate = $offer->flightSearch()->value('departure_date');
         if (! $settings->enabled) return $this->failure($request, 'Book on Hold is currently unavailable.', route('checkout.travellers', $offer), 422, 'HOLD_DISABLED');
         if ($departureDate && now()->toDateString() === (string) $departureDate) return $this->failure($request, 'Book on Hold is unavailable for flights departing today.', route('checkout.travellers', $offer), 422, 'HOLD_SAME_DAY');
-        try { $revalidation->revalidate($offer); } catch (Throwable $exception) { return $this->failure($request, 'The live fare could not be confirmed. Please retry.', route('checkout.travellers', $offer), 422, 'FARE_REVALIDATION_FAILED'); }
+        try { $revalidation->revalidate($offer, PublicCookieConsent::allowsAnalytics($request)); } catch (Throwable $exception) { return $this->failure($request, 'The live fare could not be confirmed. Please retry.', route('checkout.travellers', $offer), 422, 'FARE_REVALIDATION_FAILED'); }
         $primary = (array) data_get($checkout, 'travellers.0', []);
         $customer = $customerResolver->transientCustomer($primary, (array) data_get($checkout, 'contact', []));
         $addons = Addon::query()->whereIn('id', $validated['addons'] ?? [])->where('type', 'flight')->where('active', true)->get();

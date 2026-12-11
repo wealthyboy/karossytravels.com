@@ -11,9 +11,11 @@ final class CrmChatRoom extends Model
 
     protected $guarded = [];
 
+    protected $hidden = ['guest_phone'];
+
     protected function casts(): array
     {
-        return ['is_private' => 'boolean'];
+        return ['is_private' => 'boolean', 'guest_phone' => 'encrypted'];
     }
 
     public function members()

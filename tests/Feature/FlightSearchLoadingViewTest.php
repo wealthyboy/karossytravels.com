@@ -21,9 +21,9 @@ final class FlightSearchLoadingViewTest extends TestCase
             ->assertOk()
             ->assertSee('Finding your best flights')
             ->assertSee('LOS → LHR')
-            ->assertSee('Private flights, planned around you.')
-            ->assertSee('images/gyro-air/aircraft.jpg', false)
-            ->assertSee('width="2364" height="1578"', false)
+            ->assertSee('Do you want to charter a flight in Nigeria?')
+            ->assertSee('images/ads/charter-private-jet-traveller.jpg', false)
+            ->assertSee('width="2006" height="784"', false)
             ->assertSee('data-public-picture-loader', false)
             ->assertSee('Please keep this page open.');
 
@@ -46,6 +46,8 @@ final class FlightSearchLoadingViewTest extends TestCase
         $this->assertSame('publicFlightSearchModalTitle', $modal->getAttribute('aria-labelledby'));
         $this->assertSame('publicFlightSearchStatus', $modal->getAttribute('aria-describedby'));
         $this->assertSame('status', $xpath->query('//*[@id="publicFlightSearchStatus"]')->item(0)->getAttribute('role'));
+        $this->assertSame(1, $xpath->query('//*[@id="publicFlightSearchModal"]//a[@href="tel:+2347061382134"]')->length);
+        $this->assertSame(1, $xpath->query('//*[@data-flight-charter-ad]//a[@href="tel:+2347061382134"]')->length);
         $this->assertDatabaseCount('flight_searches', 0);
         $this->assertDatabaseCount('travel_offers', 0);
     }
@@ -96,7 +98,8 @@ final class FlightSearchLoadingViewTest extends TestCase
         $this->assertSame('Searching live hotel availability', $progress->getAttribute('aria-valuetext'));
         $this->assertFalse($progress->hasAttribute('aria-valuenow'));
         $this->assertSame(1, $xpath->query($modal.'//*[@data-public-hotel-progress]/ancestor::*[contains(@class, "public-flight-search-promo-media")]')->length);
-        $this->assertSame(asset('images/gyro-air/aircraft.jpg'), $xpath->query($modal.'//img')->item(0)->getAttribute('src'));
+        $this->assertSame(asset('images/ads/charter-private-jet-traveller.jpg'), $xpath->query($modal.'//img')->item(0)->getAttribute('src'));
+        $this->assertSame(1, $xpath->query($modal.'//a[@href="tel:+2347061382134"]')->length);
         $this->assertSame('polite', $xpath->query($modal.'//*[@data-public-hotel-search-status]')->item(0)->getAttribute('aria-live'));
         $this->assertDatabaseCount('hotel_searches', 0);
         $this->assertDatabaseCount('hotel_offers', 0);

@@ -52,36 +52,12 @@
                     </div>
                 </article>
                 @if($loop->iteration === min(2, $loop->count))
-                    <aside class="hotel-results-inline-ad" data-hotel-mobile-ad aria-label="Gyro Air charter services">
-                        <a href="mailto:{{ config('travel.support.email') }}?subject=Gyro%20Air%20charter%20flight%20request">
-                            <img src="{{ asset('images/gyro-air/aircraft.jpg') }}" alt="Gyro Air private jet parked on the apron" loading="lazy">
-                            <span class="jiro-ad-shine"></span>
-                            <div class="jiro-ad-copy">
-                                <small><i></i> Private charter</small>
-                                <strong>GYRO AIR</strong>
-                                <h3>Your aircraft.<br>Your schedule.</h3>
-                                <p>Private, corporate and group charter flights tailored around you.</p>
-                                <b>Request a charter <i class="bi bi-arrow-up-right"></i></b>
-                            </div>
-                        </a>
-                    </aside>
+                    @include('partials.charter-ad', ['class' => 'hotel-results-inline-ad', 'mobile' => true])
                 @endif
             @empty
                 <div class="booking-card text-center"><i class="bi bi-building fs-1 text-secondary"></i><h2 class="h5 mt-3">No hotels found</h2><p class="text-secondary">Try another destination or different dates.</p><button class="btn btn-karossy" type="button" data-bs-toggle="collapse" data-bs-target="#inlineHotelSearch" aria-expanded="false" aria-controls="inlineHotelSearch">Change search</button></div>
             @endforelse
         </div>
     </div>
-    <aside class="flight-results-ad hotel-results-ad" aria-label="Gyro Air charter services">
-        <a href="mailto:{{ config('travel.support.email') }}?subject=Gyro%20Air%20charter%20flight%20request">
-            <img src="{{ asset('images/gyro-air/aircraft.jpg') }}" alt="Gyro Air private jet parked on the apron" loading="lazy">
-            <span class="jiro-ad-shine"></span>
-            <div class="jiro-ad-copy">
-                <small><i></i> Private charter</small>
-                <strong>GYRO AIR</strong>
-                <h3>Your aircraft.<br>Your schedule.</h3>
-                <p>Private, corporate and group charter flights tailored around you.</p>
-                <b>Request a charter <i class="bi bi-arrow-up-right"></i></b>
-            </div>
-        </a>
-    </aside>
+    @include('partials.charter-ad', ['class' => 'flight-results-ad hotel-results-ad'])
 </div>
