@@ -3134,7 +3134,7 @@ body { max-width: 100%; overflow-x: clip; }
 .app-store-copy-mobile { display: none; }
 .app-phone-preview { background: #fff; border: .45rem solid #19284e; border-radius: 2rem; box-shadow: 0 1.5rem 3rem rgba(0,0,0,.25); color: var(--karossy-navy); min-height: 23rem; padding: 1.35rem; transform: rotate(3deg); }
 .phone-logo { align-items: center; display: flex; font-size: .85rem; font-weight: 820; gap: .45rem; }
-.phone-logo img { height: 1.6rem; width: 1.6rem; }
+.phone-logo img { height: auto; width: 1.85rem; }
 .app-phone-preview > small { color: var(--karossy-red); display: block; font-size: var(--small-font-size, .78rem); font-weight: 800; letter-spacing: .1em; margin-top: 3rem; }
 .app-phone-preview h3 { font-size: 1.45rem; font-weight: 820; line-height: 1.15; margin: .45rem 0 2rem; }
 .app-phone-preview > div { align-items: center; background: #f5f7fa; border-radius: .85rem; display: flex; gap: .75rem; padding: .9rem; }

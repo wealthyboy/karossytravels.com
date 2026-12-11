@@ -191,6 +191,15 @@ final class PublicNavigationTest extends TestCase
             ->assertDontSee('home-study-globe');
     }
 
+    public function test_homepage_app_preview_uses_the_available_brand_image(): void
+    {
+        $logo = 'karossy-bird-mark.png';
+
+        $this->get(route('home'))->assertOk()
+            ->assertSee('<span class="phone-logo"><img src="'.asset($logo).'"', false);
+        $this->assertFileExists(public_path($logo));
+    }
+
     public function test_homepage_charter_feature_shows_the_charter_email(): void
     {
         $this->get(route('home'))->assertOk()
