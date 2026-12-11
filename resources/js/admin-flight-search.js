@@ -1,5 +1,4 @@
 import { Modal, Offcanvas } from 'bootstrap';
-import { majorAirports } from './airports';
 import { airlineLogoMarkup as renderAirlineLogo, handleAirlineLogoError } from './airline-logos';
 
 const page = document.querySelector('[data-admin-flight-search-page], [data-public-flight-results-page], [data-crm-flight-search-page]');
@@ -62,7 +61,7 @@ if (page) {
         LO: 'LOT Polish Airlines', MS: 'EgyptAir', P4: 'Air Peace', QR: 'Qatar Airways',
         TK: 'Turkish Airlines', UA: 'United Airlines', VS: 'Virgin Atlantic', WB: 'RwandAir',
     };
-    const airportNames = Object.fromEntries(majorAirports.map(airport => [airport.code, `${airport.city}, ${airport.country}`]));
+    let airportNames;
     const escapeHtml = (value) => String(value ?? '').replace(/[&<>'"]/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#039;', '"': '&quot;' })[character]);
     const airlineLogoMarkup = (code, compact = false) => renderAirlineLogo(code, airlineNames[String(code || '').toUpperCase()] || code, compact);
     const money = (minor, currency) => new Intl.NumberFormat('en-NG', { style: 'currency', currency: currency || 'NGN', maximumFractionDigits: 0 }).format(Number(minor || 0) / 100);
@@ -238,7 +237,9 @@ if (page) {
         </article>`;
     };
 
-    const airportLabel = code => `${escapeHtml(airportNames[code] || code)} <span>(${escapeHtml(code)})</span>`;
+    const airportLabel = code => airportNames?.[code]
+        ? `${escapeHtml(airportNames[code])} <span>(${escapeHtml(code)})</span>`
+        : escapeHtml(code);
     const segmentMinutes = segment => Number(segment.duration_minutes || Math.max(0, Math.round((new Date(segment.arrival_at) - new Date(segment.departure_at)) / 60000)));
     const layoverMinutes = (segments, index) => index < segments.length - 1 ? Math.max(0, Math.round((new Date(segments[index + 1].departure_at) - new Date(segments[index].arrival_at)) / 60000)) : 0;
     const amenityMarkup = segment => {
@@ -252,11 +253,15 @@ if (page) {
         return `<div class="flight-amenity-grid">${amenities.map(([icon, label, value]) => `<div><i class="bi ${icon}"></i><span><small>${label}</small><strong>${escapeHtml(value)}</strong></span></div>`).join('')}</div><p class="flight-amenity-note"><i class="bi bi-info-circle"></i> Wi-Fi, in-seat power and entertainment details were not supplied for this fare.</p>`;
     };
 
-    const showFlightDetails = summary => {
+    const showFlightDetails = async summary => {
         const offer = summary.offer;
         const segments = offer.segments;
         const airline = offer.validating_airline || segments[0]?.marketing_airline || '—';
         const modal = results.querySelector('#adminFlightDetailsModal');
+        airportNames ??= await import('./airports')
+            .then(({ majorAirports }) => Object.fromEntries(majorAirports.map(airport => [airport.code, `${airport.city}, ${airport.country}`])))
+            .catch(() => undefined);
+        if (!results.contains(modal) || results.classList.contains('d-none')) return;
         modal.querySelector('#adminFlightDetailsTitle').textContent = `${criteria.origin || segments[0]?.origin || ''} to ${criteria.destination || segments.at(-1)?.destination || ''} flight details`;
         modal.querySelector('[data-flight-modal-body]').innerHTML = `
             <div class="flight-modal-summary">${airlineLogoMarkup(airline)}<div><strong>${escapeHtml(airlineNames[airline] || airline)}</strong><span>${segments.length} flight segment${segments.length === 1 ? '' : 's'} · ${money(offer.price.total_minor, offer.price.currency)}</span></div><span class="${offer.refundable ? 'is-refundable' : ''}">${offer.refundable ? 'Refundable fare available' : 'Non-refundable fare'}</span></div>

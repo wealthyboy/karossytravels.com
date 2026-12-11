@@ -1,7 +1,6 @@
 import './bootstrap';
 import * as bootstrap from 'bootstrap';
 import flatpickr from 'flatpickr';
-import { searchAirports } from './airports';
 import { createNavigationSubmitState } from './navigation-submit-state';
 import './admin-flight-search';
 
@@ -154,8 +153,11 @@ const initialiseAirportAutocomplete = (input) => {
     results.setAttribute('role', 'listbox');
     control.append(results);
     let activeIndex = -1;
+    let matches = [];
+    let renderVersion = 0;
 
     const close = () => {
+        renderVersion += 1;
         results.classList.add('d-none');
         results.replaceChildren();
         activeIndex = -1;
@@ -169,6 +171,7 @@ const initialiseAirportAutocomplete = (input) => {
         input.dataset.airportCode = airport.code;
         input.dataset.airportLabel = label;
         if (codeInput) codeInput.value = airport.code;
+        input.setCustomValidity('');
         input.dispatchEvent(new Event('change', { bubbles: true }));
         close();
         input.blur();
@@ -182,22 +185,34 @@ const initialiseAirportAutocomplete = (input) => {
         options[activeIndex].scrollIntoView({ block: 'nearest' });
     };
 
-    const render = () => {
+    const render = async () => {
+        close();
+        const version = renderVersion;
         const query = input.value.trim();
-        input.dataset.airportCode = '';
-        input.removeAttribute('title');
-        if (codeInput) codeInput.value = '';
-        const matches = searchAirports(query);
-        results.replaceChildren();
-        activeIndex = -1;
-        if (!query || !matches.length) return close();
+        if (!query) return;
+        const { searchAirports } = await import('./airports').catch(() => ({}));
+        if (version !== renderVersion || document.activeElement !== input) return;
+        if (!searchAirports) {
+            const status = document.createElement('div');
+            status.className = 'airport-autocomplete-option';
+            status.setAttribute('role', 'status');
+            status.textContent = 'Airport suggestions are unavailable. Try again.';
+            results.append(status);
+            results.classList.remove('d-none');
+            return;
+        }
+        matches = searchAirports(query);
+        if (!matches.length) return;
 
         matches.forEach((airport) => {
             const option = document.createElement('button');
             option.type = 'button';
             option.className = 'airport-autocomplete-option';
             option.setAttribute('role', 'option');
-            option.innerHTML = `<i class="bi bi-airplane"></i><span><strong>${airport.city} <b>${airport.code}</b></strong><small>${airport.name} · ${airport.country}</small></span>`;
+            option.innerHTML = '<i class="bi bi-airplane" aria-hidden="true"></i><span><strong><b></b></strong><small></small></span>';
+            option.querySelector('strong').prepend(`${airport.city} `);
+            option.querySelector('b').textContent = airport.code;
+            option.querySelector('small').textContent = `${airport.name} · ${airport.country}`;
             option.addEventListener('mousedown', (event) => event.preventDefault());
             option.addEventListener('click', () => choose(airport));
             results.append(option);
@@ -209,20 +224,28 @@ const initialiseAirportAutocomplete = (input) => {
     input.setAttribute('role', 'combobox');
     input.setAttribute('aria-autocomplete', 'list');
     input.setAttribute('aria-expanded', 'false');
-    input.addEventListener('input', render);
-    input.addEventListener('focus', () => { if (input.value.length >= 1) render(); });
+    input.addEventListener('input', () => {
+        input.dataset.airportCode = '';
+        input.removeAttribute('title');
+        if (codeInput) codeInput.value = '';
+        input.setCustomValidity('');
+        render();
+    });
+    input.addEventListener('focus', () => { if (input.value && !codeInput?.value) render(); });
     input.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') return close();
         if (results.classList.contains('d-none')) return;
         if (event.key === 'ArrowDown') { event.preventDefault(); highlight(activeIndex + 1); }
         if (event.key === 'ArrowUp') { event.preventDefault(); highlight(activeIndex - 1); }
         if (event.key === 'Enter' && activeIndex >= 0) {
             event.preventDefault();
-            const airport = searchAirports(input.value)[activeIndex];
+            const airport = matches[activeIndex];
             if (airport) choose(airport);
         }
-        if (event.key === 'Escape') close();
     });
-    input.addEventListener('blur', () => window.setTimeout(close, 120));
+    input.addEventListener('blur', () => window.setTimeout(() => {
+        if (document.activeElement !== input) close();
+    }, 120));
 };
 
 document.querySelectorAll('[data-airport-autocomplete]').forEach(initialiseAirportAutocomplete);
@@ -417,16 +440,29 @@ document.querySelectorAll('[data-hotel-search]').forEach((hotelSearch) => {
     destinationControl.append(destinationResults);
 
     const closeDestinations = () => destinationResults.classList.add('d-none');
-    destination.addEventListener('input', () => {
+    destination.addEventListener('input', async () => {
         destinationCode.value = '';
-        const cities = [...new Map(searchAirports(destination.value, 12).map((airport) => [`${airport.city}|${airport.country}`, airport])).values()].slice(0, 6);
+        closeDestinations();
         destinationResults.replaceChildren();
-        if (!destination.value.trim() || !cities.length) return closeDestinations();
+        const query = destination.value;
+        if (!query.trim()) return;
+        const { searchAirports } = await import('./airports').catch(() => ({}));
+        if (!searchAirports || destination.value !== query || document.activeElement !== destination) return;
+        const cities = new Map();
+        for (const airport of searchAirports(query, 25)) {
+            const city = `${airport.city}|${airport.country}`;
+            if (!cities.has(city)) cities.set(city, airport);
+            if (cities.size === 6) break;
+        }
+        if (!cities.size) return closeDestinations();
+        destinationResults.replaceChildren();
         cities.forEach((airport) => {
             const option = document.createElement('button');
             option.type = 'button';
             option.className = 'airport-autocomplete-option';
-            option.innerHTML = `<i class="bi bi-geo-alt"></i><span><strong>${airport.city}, ${airport.country}</strong><small>Hotels and stays near ${airport.code}</small></span>`;
+            option.innerHTML = '<i class="bi bi-geo-alt" aria-hidden="true"></i><span><strong></strong><small></small></span>';
+            option.querySelector('strong').textContent = `${airport.city}, ${airport.country}`;
+            option.querySelector('small').textContent = `Hotels and stays near ${airport.code}`;
             option.addEventListener('mousedown', (event) => event.preventDefault());
             option.addEventListener('click', () => {
                 destination.value = `${airport.city}, ${airport.country}`;
