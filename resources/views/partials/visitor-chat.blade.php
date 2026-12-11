@@ -1,6 +1,6 @@
 <div class="visitor-chat" data-visitor-chat data-url="{{ route('visitor-chat.show', absolute: false) }}">
     <button class="visitor-chat-launch" type="button" data-chat-launch aria-expanded="false" aria-controls="visitor-chat-panel">
-        <i class="bi bi-chat-dots-fill" aria-hidden="true"></i><span>Live chat</span>
+        <i class="bi bi-chat-dots-fill" aria-hidden="true"></i><span>Chat with us</span>
     </button>
     <section class="visitor-chat-panel" id="visitor-chat-panel" aria-labelledby="visitor-chat-title" data-chat-panel hidden>
         <header class="visitor-chat-header">

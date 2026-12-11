@@ -15,7 +15,7 @@
 }
 .visitor-chat-launch i { font-size: 1.2rem; }
 .visitor-chat-launch:hover { background: #2d2854; }
-.public-site .public-whatsapp-float { right: calc(9.3rem + env(safe-area-inset-right)); }
+.public-site .public-whatsapp-float { right: calc(11rem + env(safe-area-inset-right)); }
 .visitor-chat-panel {
     background: #fff; border: 1px solid var(--support-line); border-radius: 1rem; bottom: calc(100% + .65rem); box-shadow: var(--support-shadow);
     color: var(--support-ink); display: flex; flex-direction: column; max-height: min(39rem, calc(100dvh - 7rem)); overflow: auto;
