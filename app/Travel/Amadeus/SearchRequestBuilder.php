@@ -40,8 +40,20 @@ final class SearchRequestBuilder
             throw new InvalidArgumentException('Unsupported cabin.');
         }
 
-        return ['currencyCode' => strtoupper($criteria['currency'] ?? 'NGN'), 'originDestinations' => $destinations,
-            'travelers' => $travelers, 'sources' => ['GDS'], 'searchCriteria' => ['maxFlightOffers' => 50,
-                'flightFilters' => ['cabinRestrictions' => [['cabin' => $cabin, 'coverage' => 'MOST_SEGMENTS', 'originDestinationIds' => array_column($destinations, 'id')]]]]];
+        return [
+            'currencyCode' => strtoupper($criteria['currency'] ?? 'NGN'),
+            'originDestinations' => $destinations,
+            'travelers' => $travelers,
+            'sources' => ['GDS'],
+            'searchCriteria' => [
+                'flightFilters' => [
+                    'cabinRestrictions' => [[
+                        'cabin' => $cabin,
+                        'coverage' => 'MOST_SEGMENTS',
+                        'originDestinationIds' => array_column($destinations, 'id'),
+                    ]],
+                ],
+            ],
+        ];
     }
 }

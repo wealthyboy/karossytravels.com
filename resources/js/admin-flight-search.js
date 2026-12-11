@@ -119,7 +119,9 @@ if (page) {
     const groupItineraries = (items) => {
         const grouped = new Map();
         items.forEach(item => {
-            const key = item.segments.map(segment => [segment.origin, segment.destination, segment.departure_at, segment.arrival_at, segment.flight_number].join('|')).join('::');
+            const key = JSON.stringify(item.offer.segments.map(segment => [
+                segment.leg_index, segment.origin, segment.destination, segment.departure_at, segment.arrival_at, segment.flight_number,
+            ]));
             if (!grouped.has(key)) grouped.set(key, []);
             grouped.get(key).push(item);
         });
@@ -187,8 +189,9 @@ if (page) {
             return { code, count: matches.length, from: minPrice(matches) };
         }).sort((a, b) => (airlineNames[a.code] || a.code).localeCompare(airlineNames[b.code] || b.code));
         const prices = summaries.map(item => item.price);
-        const ceiling = prices.length ? Math.max(...prices) : 0;
-        const floor = prices.length ? Math.min(...prices) : 0;
+        const priceStep = 100;
+        const ceiling = prices.length ? Math.ceil(Math.max(...prices) / priceStep) * priceStep : 0;
+        const floor = prices.length ? Math.floor(Math.min(...prices) / priceStep) * priceStep : 0;
         const currency = offers[0]?.price?.currency || criteria.currency || 'NGN';
 
         results.innerHTML = `<button class="mobile-flight-filter-trigger" type="button" data-open-mobile-filters><i class="bi bi-sliders"></i><span>Filter</span></button><button class="mobile-flight-filter-overlay" type="button" aria-label="Close filters" data-close-mobile-filters></button><div class="admin-flight-results">
@@ -199,7 +202,7 @@ if (page) {
                     <fieldset><legend>Stops <span>From</span></legend>${stopFacets.map(item => `<label class="flight-filter-check ${item.count ? '' : 'disabled'}"><input type="checkbox" name="stops" value="${item.group}" ${item.count ? '' : 'disabled'}><span>${item.group === '0' ? 'Nonstop' : item.group === '1' ? '1 stop' : '2+ stops'} <small>(${item.count})</small></span><b>${item.from === null ? '—' : money(item.from, currency)}</b></label>`).join('')}</fieldset>
                     <fieldset><legend>Airlines <span>From</span></legend><div class="flight-airline-filters">${airlineFacets.map(item => `<label class="flight-filter-check flight-airline-filter-check"><input type="checkbox" name="airlines" value="${escapeHtml(item.code)}"><span>${escapeHtml(airlineNames[item.code] || item.code)} <small>(${item.count})</small></span><b>${money(item.from, currency)}</b></label>`).join('')}</div></fieldset>
                     <fieldset><legend>Departure time</legend><label class="flight-filter-check"><input type="checkbox" name="departure" value="morning"><span>Morning <small>Before 12pm</small></span></label><label class="flight-filter-check"><input type="checkbox" name="departure" value="afternoon"><span>Afternoon <small>12pm–6pm</small></span></label><label class="flight-filter-check"><input type="checkbox" name="departure" value="evening"><span>Evening <small>After 6pm</small></span></label></fieldset>
-                    <fieldset><legend>Price</legend><div class="flight-price-range-label"><span>${money(floor, currency)}</span><strong data-price-ceiling>${money(ceiling, currency)}</strong></div><input class="form-range flight-price-range" type="range" min="${floor}" max="${Math.max(floor, ceiling)}" value="${ceiling}" step="100" data-flight-max-price></fieldset>
+                    <fieldset><legend>Price</legend><div class="flight-price-range-label"><span>${money(floor, currency)}</span><strong data-price-ceiling>${money(ceiling, currency)}</strong></div><input class="form-range flight-price-range" type="range" min="${floor}" max="${ceiling}" value="${ceiling}" step="${priceStep}" data-flight-max-price></fieldset>
                     <fieldset><legend>Fare flexibility</legend><label class="flight-filter-check"><input type="checkbox" name="refundable" value="1"><span>Refundable fares</span></label></fieldset>
                 </aside>
                 <section class="flight-result-content">
