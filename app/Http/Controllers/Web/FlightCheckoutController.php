@@ -10,7 +10,6 @@ use App\Models\BookingHoldSetting;
 use App\Models\CheckoutPaymentAttempt;
 use App\Models\FairRule;
 use App\Models\Order;
-use App\Models\Payment;
 use App\Models\TravelOffer;
 use App\Payments\PaystackService;
 use App\Mail\BookingInvoice;
@@ -22,6 +21,7 @@ use App\Travel\Exceptions\BookingCreationException;
 use App\Travel\Exceptions\CheckoutIdentityException;
 use App\Travel\FlightRevalidationService;
 use App\Travel\FlightTicketingService;
+use App\Travel\WebFlightCheckoutService;
 use App\Travel\FlightPassportRequirements;
 use App\Travel\Pricing\DisplayCurrencyResolver;
 use App\Travel\Pricing\ExchangeRateService;
@@ -123,7 +123,7 @@ final class FlightCheckoutController extends Controller
         DisplayCurrencyResolver $resolver,
         ExchangeRateService $rates,
         AirOrderService $orders,
-        FlightTicketingService $ticketing,
+        WebFlightCheckoutService $bookings,
         CheckoutCustomerResolver $customerResolver,
         TravelLogger $travelLogger,
     ): JsonResponse|RedirectResponse {
@@ -306,17 +306,17 @@ final class FlightCheckoutController extends Controller
                 'offer_id' => $offer->id,
             ]);
 
-            $this->claimReservationAttempt($attempt);
+            $bookings->claimReservation($attempt);
 
             try {
-                $order = $this->finalizePaidOrder($request, $offer, $attempt, $checkout, $orders, $ticketing, $customerResolver, $rates, $travelLogger, $demoResponse, 'demo');
+                $order = $bookings->finalize($offer, $attempt, $checkout, $demoResponse, 'demo');
             } catch (BookingCreationException $exception) {
                 return $this->paidBookingFailure($offer, $attempt, $exception, $travelLogger);
             } catch (Throwable $exception) {
                 return $this->paidInternalFailure($offer, $attempt, $exception, $travelLogger);
             }
 
-            return $this->success($request, $order);
+            return $this->success($request, $order, $offer);
         }
 
         $primaryTraveller = (array) data_get($checkout, 'travellers.0', []);
@@ -362,8 +362,7 @@ final class FlightCheckoutController extends Controller
         PaystackService $paystack,
         AirOrderService $orders,
         FlightTicketingService $ticketing,
-        CheckoutCustomerResolver $customerResolver,
-        ExchangeRateService $rates,
+        WebFlightCheckoutService $bookings,
         TravelLogger $travelLogger,
     ): JsonResponse {
         $validated = $request->validate([
@@ -377,9 +376,9 @@ final class FlightCheckoutController extends Controller
             ->firstOrFail();
 
         if ($attempt->order_id && ($order = Order::query()->find($attempt->order_id))) {
-            $this->reconcileCompletedOrder($attempt, $order, $ticketing, $orders);
+            $this->reconcileCompletedOrder($attempt, $order, $ticketing, $orders, $bookings);
 
-            return $this->success($request, $order->fresh());
+            return $this->success($request, $order->fresh(), $offer);
         }
 
         $checkout = is_array($attempt->checkout_payload)
@@ -432,7 +431,7 @@ final class FlightCheckoutController extends Controller
                 }
 
                 $gateway = $localCallback ? 'paystack_callback_test' : 'paystack';
-                $attempt->update([
+                $attempt->fill([
                     'status' => 'paid',
                     'verified_at' => now(),
                     'gateway_response' => $verified,
@@ -440,6 +439,8 @@ final class FlightCheckoutController extends Controller
                     'failure_stage' => null,
                     'failure_message' => null,
                 ]);
+                CheckoutPaymentAttempt::query()->whereKey($attempt->id)
+                    ->whereNull('reservation_attempted_at')->whereNull('order_id')->update($attempt->getDirty());
             } catch (Throwable $exception) {
                 report($exception);
                 $travelLogger->record('flight', 'payment_verification', 'paystack', [
@@ -463,118 +464,26 @@ final class FlightCheckoutController extends Controller
         }
 
         $attempt->refresh();
+        if ($attempt->order_id && ($order = $attempt->order)) {
+            return $this->success($request, $order, $offer);
+        }
         if ($attempt->reservation_attempted_at !== null) {
             return $this->paidPendingResponse($attempt);
         }
 
-        if (! $this->claimReservationAttempt($attempt)) {
+        if (! $bookings->claimReservation($attempt)) {
             return $this->paidPendingResponse($attempt->fresh());
         }
 
         try {
-            $order = $this->finalizePaidOrder($request, $offer, $attempt->fresh(), $checkout, $orders, $ticketing, $customerResolver, $rates, $travelLogger, $verified, $gateway);
+            $order = $bookings->finalize($offer, $attempt->fresh(), $checkout, $verified, $gateway);
         } catch (BookingCreationException $exception) {
             return $this->paidBookingFailure($offer, $attempt, $exception, $travelLogger);
         } catch (Throwable $exception) {
             return $this->paidInternalFailure($offer, $attempt, $exception, $travelLogger);
         }
 
-        return $this->success($request, $order);
-    }
-
-    /** @param array<string, mixed> $checkout @param array<string, mixed> $gatewayData */
-    private function finalizePaidOrder(
-        Request $request,
-        TravelOffer $offer,
-        CheckoutPaymentAttempt $attempt,
-        array $checkout,
-        AirOrderService $orders,
-        FlightTicketingService $ticketing,
-        CheckoutCustomerResolver $customerResolver,
-        ExchangeRateService $rates,
-        TravelLogger $travelLogger,
-        array $gatewayData,
-        string $gateway,
-    ): Order {
-        $primary = (array) data_get($checkout, 'travellers.0', []);
-        $contact = (array) data_get($checkout, 'contact', []);
-        $customer = $attempt->customer_id
-            ? Customer::query()->find($attempt->customer_id)
-            : $customerResolver->transientCustomer($primary, $contact);
-
-        if (! $customer) {
-            throw new BookingCreationException(
-                'identity',
-                'Payment is confirmed, but the account profile linked to this checkout is unavailable. Do not pay again; Karossy support is reviewing it.',
-                "Checkout payment attempt {$attempt->id} references missing customer {$attempt->customer_id}.",
-            );
-        }
-
-        $bookingContact = $customerResolver->bookingContact($primary, $contact);
-        $addons = Addon::query()->whereIn('id', $attempt->addon_ids ?? [])->where('type', 'flight')->where('active', true)->get();
-        $order = $orders->create(
-            $offer->fresh(),
-            $customer,
-            $checkout['travellers'],
-            addons: $addons,
-            sendConfirmation: false,
-            contact: $bookingContact,
-            ownerUserId: $attempt->user_id,
-            paymentAttempt: $attempt,
-        );
-
-        $booking = $order->bookings()->where('product_type', 'flight')->firstOrFail();
-        $attempt->update([
-            'order_id' => $order->id,
-            'provider_locator' => $booking->provider_locator,
-        ]);
-
-        $paidAddonTotal = $addons->sum(fn (Addon $addon): int => $rates->convertMinor($addon->price_cents, $addon->currency, $attempt->currency)['amount_minor']);
-        $order->update([
-            'currency' => $attempt->currency,
-            'subtotal_minor' => max(0, $attempt->amount_minor - $paidAddonTotal),
-            'fees_minor' => $paidAddonTotal,
-            'total_minor' => $attempt->amount_minor,
-        ]);
-
-        $this->ensurePaymentRecord($attempt, $order, $gatewayData, $gateway);
-        $attempt->update([
-            'status' => 'completed',
-            'order_id' => $order->id,
-            'provider_locator' => $booking->provider_locator,
-            'failure_stage' => null,
-            'failure_message' => null,
-        ]);
-        $request->session()->put("flight_checkout.{$offer->id}.order_id", $order->id);
-        $request->session()->put("completed_orders.{$order->id}", true);
-
-        // Ticketing is a separate post-booking stage. A ticketing failure does not
-        // invalidate a paid reservation/PNR and must never trigger another charge.
-        $ticketing->issueAfterPayment($booking);
-
-        // Booking confirmation goes to the booking contact. The payment receipt
-        // goes to the signed-in account email, or the booking contact for guests.
-        $orders->sendConfirmation($order->fresh());
-        $orders->sendReceipt($order->fresh());
-        $travelLogger->record('flight', 'payment', match ($gateway) {
-            'demo' => 'local_demo',
-            'paystack_callback_test' => 'paystack_test_callback',
-            default => 'paystack',
-        }, [
-            'offer_id' => $offer->id,
-            'reference' => $attempt->reference,
-        ], [
-            'verified' => true,
-            'order_id' => $order->id,
-            'amount_minor' => $attempt->amount_minor,
-            'currency' => $attempt->currency,
-        ], [
-            'session_id' => $offer->flightSearch()->value('session_id'),
-            'offer_id' => $offer->id,
-            'order_id' => $order->id,
-        ]);
-
-        return $order;
+        return $this->success($request, $order, $offer);
     }
 
     public function complete(Request $request, Order $order): View
@@ -684,14 +593,6 @@ final class FlightCheckoutController extends Controller
         return $order->payment_due_at?->isPast() || ($departure && now()->toDateString() > (string) $departure);
     }
 
-    private function claimReservationAttempt(CheckoutPaymentAttempt $attempt): bool
-    {
-        return CheckoutPaymentAttempt::query()
-            ->whereKey($attempt->id)
-            ->whereNull('reservation_attempted_at')
-            ->update(['reservation_attempted_at' => now()]) === 1;
-    }
-
     private function paidBookingFailure(TravelOffer $offer, CheckoutPaymentAttempt $attempt, BookingCreationException $exception, TravelLogger $travelLogger): JsonResponse
     {
         report($exception);
@@ -773,32 +674,12 @@ final class FlightCheckoutController extends Controller
         ], 202);
     }
 
-    /** @param array<string, mixed> $gatewayData */
-    private function ensurePaymentRecord(CheckoutPaymentAttempt $attempt, Order $order, array $gatewayData, string $gateway): void
-    {
-        Payment::query()->firstOrCreate(
-            ['gateway_reference' => $attempt->reference],
-            [
-                'order_id' => $order->id,
-                'gateway' => $gateway,
-                'status' => in_array($gateway, ['demo', 'paystack_callback_test'], true) ? 'simulated' : 'paid',
-                'currency' => $attempt->currency,
-                'amount_minor' => $attempt->amount_minor,
-                'paid_at' => now(),
-                'metadata' => [
-                    'channel' => data_get($gatewayData, 'channel'),
-                    'transaction_id' => data_get($gatewayData, 'id'),
-                ],
-            ],
-        );
-    }
-
-    private function reconcileCompletedOrder(CheckoutPaymentAttempt $attempt, Order $order, FlightTicketingService $ticketing, AirOrderService $orders): void
+    private function reconcileCompletedOrder(CheckoutPaymentAttempt $attempt, Order $order, FlightTicketingService $ticketing, AirOrderService $orders, WebFlightCheckoutService $bookings): void
     {
         if ($attempt->status === 'paid' || $attempt->verified_at !== null) {
             $gatewayData = is_array($attempt->gateway_response) ? $attempt->gateway_response : [];
             $gateway = (string) ($attempt->gateway ?: 'paystack');
-            $this->ensurePaymentRecord($attempt, $order, $gatewayData, $gateway);
+            $bookings->recordPayment($attempt, $order, $gatewayData, $gateway);
             $wasCompleted = $attempt->status === 'completed';
             $attempt->update([
                 'status' => 'completed',
@@ -846,10 +727,12 @@ final class FlightCheckoutController extends Controller
         ];
     }
 
-    private function success(Request $request, Order $order): JsonResponse|RedirectResponse
+    private function success(Request $request, Order $order, TravelOffer $offer): JsonResponse|RedirectResponse
     {
         $order->loadMissing(['bookings.tickets', 'bookings.addons', 'bookings.travelOffer.flightSearch']);
         $booking = $order->bookings->firstOrFail();
+        $request->session()->put("flight_checkout.{$offer->id}.order_id", $order->id);
+        $request->session()->put("completed_orders.{$order->id}", true);
         $redirect = route('checkout.complete', $order);
 
         if ($request->expectsJson()) {

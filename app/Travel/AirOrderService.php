@@ -83,6 +83,12 @@ final class AirOrderService
             $manualMarkup['value'] ?? null,
         );
         $source = $paymentAttempt?->client_token_hash ? 'mobile_app' : $this->bookingSource();
+        $bookingUser = auth()->user();
+        if (! $bookingUser && $paymentAttempt?->user_id) {
+            $bookingUser = User::find($paymentAttempt->user_id);
+            $source = $bookingUser?->isAdmin() ? 'admin' : ($bookingUser?->isB2b() ? 'b2b_portal' : $source);
+        }
+        $channel = $bookingUser?->isB2b() ? 'b2b' : ($bookingUser?->isAdmin() ? 'admin' : 'consumer');
 
         try {
             if ($offer->provider === 'fake') {
@@ -129,14 +135,12 @@ final class AirOrderService
         }
 
         try {
-            $order = DB::transaction(function () use ($offer, $customer, $travellers, $providerResponse, $locator, $addonRows, $addonTotalMinor, $operatorMarkup, $bookingContact, $ownerUserId, $source): Order {
+            $order = DB::transaction(function () use ($offer, $customer, $travellers, $providerResponse, $locator, $addonRows, $addonTotalMinor, $operatorMarkup, $bookingContact, $ownerUserId, $source, $channel): Order {
             $order = Order::create([
                 'reference' => 'KAR-'.now()->format('ymd').'-'.Str::upper(Str::random(6)),
                 'user_id' => $ownerUserId ?? auth()->id(),
                 'customer_id' => $customer->exists ? $customer->id : null,
-                'channel' => auth()->user()?->isB2b()
-                    ? 'b2b'
-                    : (auth()->user()?->isAdmin() ? 'admin' : 'consumer'),
+                'channel' => $channel,
                 'status' => 'confirmed',
                 'currency' => $offer->currency,
                 'subtotal_minor' => $offer->selling_total_minor,
@@ -234,7 +238,7 @@ final class AirOrderService
 
     public function sendConfirmation(Order $order): void
     {
-        $order->loadMissing('bookings.addons');
+        $order->loadMissing(['bookings.addons', 'bookings.tickets']);
         $customerEmail = data_get($order->customer, 'email');
         if (filter_var($customerEmail, FILTER_VALIDATE_EMAIL)) {
             $booking = $order->bookings->first();

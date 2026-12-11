@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
 use App\Jobs\FulfillAmadeusMobilePayment;
+use App\Jobs\FulfillAmadeusWebPayment;
 use App\Mail\VisaApplicationConfirmation;
 use App\Models\CheckoutPaymentAttempt;
 use App\Models\VisaApplication;
@@ -121,13 +122,14 @@ final class PaystackWebhookController extends Controller
             'offer_id' => $offerId,
         ]);
 
-        if ($attempt->client_token_hash && data_get($attempt->checkout_payload, 'amadeus_order')) {
-            FulfillAmadeusMobilePayment::dispatch($attempt->id);
+        if (data_get($attempt->checkout_payload, 'amadeus_order')) {
+            if ($attempt->client_token_hash) {
+                FulfillAmadeusMobilePayment::dispatch($attempt->id);
+            } else {
+                FulfillAmadeusWebPayment::dispatch($attempt->id);
+            }
         }
 
-        // The browser callback completes the local development booking. Once
-        // this URL is publicly reachable, the same paid attempt is safely picked
-        // up by the callback without charging or creating a second PNR.
         return response()->json(['received' => true]);
     }
 }

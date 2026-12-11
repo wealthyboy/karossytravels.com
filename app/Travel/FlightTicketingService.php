@@ -198,7 +198,7 @@ final class FlightTicketingService
 
             // Some supplier responses confirm fulfillment before the full ticket
             // document is returned. Re-read the booking once before declaring failure.
-            if ($documents->isEmpty()) {
+            if ($documents->pluck('traveler_id')->unique()->count() < $passengers->count()) {
                 $refreshedBooking = $this->client->getBooking($getBookingPayload);
                 $documents = $this->extractTicketDocuments($refreshedBooking);
             }
@@ -276,10 +276,11 @@ final class FlightTicketingService
                     }
                     throw $exception;
                 }
-                $documents = $this->amadeusDocuments(data_get($response, 'data.tickets', []), $passengers);
-                if ($documents->isEmpty()) {
+                $issuedTickets = (array) data_get($response, 'data.tickets', []);
+                $documents = $this->amadeusDocuments($issuedTickets, $passengers);
+                if ($documents->pluck('traveler_id')->unique()->count() < $passengers->count()) {
                     $current = $client->getOrder($orderId);
-                    $documents = $this->amadeusDocuments(data_get($current, 'data.tickets', []), $passengers);
+                    $documents = $this->amadeusDocuments([...$issuedTickets, ...(array) data_get($current, 'data.tickets', [])], $passengers);
                 }
             }
             if ($documents->pluck('traveler_id')->unique()->count() !== $passengers->count()) {

@@ -3,13 +3,18 @@
 namespace Tests\Feature\Api;
 
 use App\Jobs\FulfillAmadeusMobilePayment;
+use App\Jobs\FulfillAmadeusWebPayment;
+use App\Mail\BookingConfirmation;
+use App\Mail\PaymentReceipt;
 use App\Models\Booking;
 use App\Models\CheckoutPaymentAttempt;
+use App\Models\Order;
 use App\Models\PricingSetting;
 use App\Models\Role;
 use App\Models\User;
 use App\Travel\FlightTicketingService;
 use App\Travel\MobileCheckoutService;
+use App\Travel\WebFlightCheckoutService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -100,7 +105,43 @@ final class AmadeusMobileCheckoutTest extends TestCase
         Http::assertNotSent(fn (Request $request) => str_contains($request->url(), '/booking/flight-orders') || str_contains($request->url(), '/transaction/initialize'));
     }
 
-    public function test_website_uses_the_same_amadeus_offer_and_creates_a_ticket_after_verified_payment(): void
+    public function test_partial_amadeus_issuance_response_reconciles_the_remaining_document(): void
+    {
+        config(['amadeus.production' => [
+            'base_url' => 'https://example.travel.amadeus.com', 'client_id' => 'fixture', 'client_secret' => 'fixture', 'sales_enabled' => true,
+        ]]);
+        $order = Order::create(['reference' => 'TEST-PARTIAL', 'channel' => 'consumer', 'status' => 'confirmed', 'currency' => 'NGN', 'subtotal_minor' => 50000, 'total_minor' => 50000]);
+        $order->payments()->create(['gateway' => 'paystack', 'status' => 'paid', 'currency' => 'NGN', 'amount_minor' => 50000]);
+        $booking = $order->bookings()->create([
+            'product_type' => 'flight', 'provider' => 'amadeus', 'status' => 'confirmed', 'provider_locator' => 'PNR123',
+            'details' => ['provider_response' => ['data' => ['id' => 'partial-order', 'travelers' => [
+                ['id' => '1', 'name' => ['firstName' => 'First', 'lastName' => 'Traveller']],
+                ['id' => '2', 'name' => ['firstName' => 'Second', 'lastName' => 'Traveller']],
+            ]]]],
+        ]);
+        $document = fn (string $traveller, string $number): array => [
+            'travelerId' => $traveller, 'documentType' => 'ETICKET', 'documentStatus' => 'ISSUED', 'documentNumber' => $number,
+        ];
+        Http::preventStrayRequests();
+        Http::fake([
+            '*/token' => Http::response(['access_token' => 'fixture-token', 'expires_in' => 1799]),
+            '*/issuance' => Http::response(['data' => ['tickets' => [$document('1', '1251234567890')]]]),
+            '*/partial-order' => Http::sequence()->push(['data' => ['tickets' => []]])
+                ->push(['data' => ['tickets' => [$document('2', '1251234567891')]]]),
+        ]);
+        $ticketing = app(FlightTicketingService::class);
+        $this->assertSame(['1251234567890', '1251234567891'], $ticketing->issue($booking)->pluck('ticket_number')->all());
+        $this->assertCount(2, $ticketing->issue($booking->fresh()));
+        $this->assertCount(1, Http::recorded(fn (Request $request) => str_ends_with($request->url(), '/issuance')));
+    }
+
+    public static function webPaymentPaths(): array
+    {
+        return ['browser callback' => [false], 'webhook before browser returns' => [true]];
+    }
+
+    #[DataProvider('webPaymentPaths')]
+    public function test_website_uses_the_same_amadeus_offer_and_creates_a_ticket_after_verified_payment(bool $webhookFirst): void
     {
         $this->searchAmadeus(200);
         config([
@@ -118,19 +159,41 @@ final class AmadeusMobileCheckoutTest extends TestCase
         $this->postJson(route('checkout.travellers.store', $offer), $this->passengerInput())->assertOk();
         $payment = $this->postJson(route('checkout.payment.initialize', $offer), ['terms' => true])->assertOk();
         $attempt = CheckoutPaymentAttempt::where('reference', $payment->json('reference'))->sole();
-        $attempt->update([
-            'status' => 'paid', 'verified_at' => now(),
-            'gateway_response' => [
-                'status' => 'success', 'reference' => $attempt->reference,
-                'amount' => $attempt->amount_minor, 'currency' => $attempt->currency,
-            ],
-        ]);
-        $this->withoutVite()->postJson(route('checkout.payment.verify', $offer), [
+        $gatewayData = [
+            'status' => 'success', 'reference' => $attempt->reference,
+            'amount' => $attempt->amount_minor, 'currency' => $attempt->currency,
+        ];
+        if ($webhookFirst) {
+            $payload = json_encode(['event' => 'charge.success', 'data' => $gatewayData]);
+            $this->call('POST', '/webhooks/paystack', [], [], [], [
+                'CONTENT_TYPE' => 'application/json', 'HTTP_X_PAYSTACK_SIGNATURE' => hash_hmac('sha512', $payload, 'paystack-test'),
+            ], $payload)->assertOk();
+            Queue::assertPushed(FulfillAmadeusWebPayment::class, fn ($job) => $job->attemptId === $attempt->id);
+            $job = new FulfillAmadeusWebPayment($attempt->id);
+            $job->handle(app(WebFlightCheckoutService::class));
+            $job->handle(app(WebFlightCheckoutService::class));
+            $this->assertSame('completed', $attempt->fresh()->status);
+            $this->assertSame('PNR123', Booking::sole()->provider_locator);
+        } else {
+            $attempt->update(['status' => 'paid', 'verified_at' => now(), 'gateway_response' => $gatewayData]);
+        }
+        $confirmed = $this->withoutVite()->postJson(route('checkout.payment.verify', $offer), [
             'reference' => $attempt->reference,
         ])->assertCreated()->assertJsonPath('pnr', 'PNR123');
+        $this->get($confirmed->json('redirect'))->assertOk()->assertSee('Ticket issued');
         $booking = Booking::sole();
         $this->assertSame('website', $booking->source);
         $this->assertSame('1251234567890', $booking->tickets()->sole()->ticket_number);
+        $this->assertDatabaseCount('payments', 1);
+        Mail::assertSentCount(2);
+        Mail::assertSent(PaymentReceipt::class);
+        Mail::assertSent(BookingConfirmation::class, function (BookingConfirmation $mail): bool {
+            $mail->assertSeeInHtml('1251234567890');
+
+            return true;
+        });
+        $this->assertCount(1, Http::recorded(fn (Request $request) => $request->method() === 'POST' && str_ends_with($request->url(), '/booking/flight-orders')));
+        $this->assertCount(1, Http::recorded(fn (Request $request) => str_ends_with($request->url(), '/issuance')));
     }
 
     private function searchAmadeus(int $issueStatus): array
