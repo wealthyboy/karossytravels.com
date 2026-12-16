@@ -4,6 +4,7 @@ if (widget) {
     const find = name => widget.querySelector(`[data-chat-${name}]`);
     const launcher = find('launch');
     const panel = find('panel');
+    const connectionStatus = find('loading');
     const intake = find('intake');
     const thread = find('thread');
     const reply = find('reply');
@@ -20,6 +21,8 @@ if (widget) {
     let room;
     let cursor;
     let loading = false;
+    let open = false;
+    let initialized = false;
     let hasOlderPage = false;
     let startingNew = false;
     let retryId;
@@ -120,6 +123,10 @@ if (widget) {
     const refresh = async (older = false) => {
         if (loading || startingNew) return;
         loading = true;
+        if (!initialized) {
+            showError();
+            connectionStatus.hidden = false;
+        }
         earlier.disabled = true;
         try {
             const suffix = older ? `?cursor=${encodeURIComponent(cursor)}` : '';
@@ -129,27 +136,30 @@ if (widget) {
             if (older) hasOlderPage = true;
             earlier.hidden = !cursor;
             render(data.messages, older);
+            initialized = true;
             if (find('retry').hidden === false) showError();
         } catch (error) {
             showError(error.message, true);
         } finally {
             loading = false;
+            connectionStatus.hidden = true;
             earlier.disabled = false;
         }
     };
 
-    const changePanel = async open => {
-        if (!open) launcher.focus();
+    const changePanel = expanded => {
+        open = expanded;
+        if (!open) launcher.focus({ preventScroll: true });
         panel.inert = !open;
-        panel.hidden = !open;
+        panel.classList.toggle('is-open', open);
         launcher.setAttribute('aria-expanded', String(open));
         if (open) {
-            find('minimize').focus();
-            await refresh();
+            refresh();
+            find('minimize').focus({ preventScroll: true });
         }
     };
 
-    launcher.addEventListener('click', () => changePanel(panel.hidden));
+    launcher.addEventListener('click', () => changePanel(!open));
     find('minimize').addEventListener('click', () => changePanel(false));
     panel.addEventListener('keydown', event => {
         if (event.key === 'Escape') {
@@ -218,7 +228,7 @@ if (widget) {
         }
     });
     const refreshOpenChat = () => {
-        if (!panel.hidden && !document.hidden && room?.status !== 'closed') refresh();
+        if (open && initialized && !document.hidden && room?.status !== 'closed') refresh();
     };
     document.addEventListener('visibilitychange', refreshOpenChat);
     window.setInterval(refreshOpenChat, 4000);

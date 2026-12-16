@@ -2,12 +2,13 @@
     <button class="visitor-chat-launch" type="button" data-chat-launch aria-expanded="false" aria-controls="visitor-chat-panel">
         <i class="bi bi-chat-dots-fill" aria-hidden="true"></i><span>Chat with us</span>
     </button>
-    <section class="visitor-chat-panel" id="visitor-chat-panel" aria-labelledby="visitor-chat-title" data-chat-panel hidden inert>
+    <section class="visitor-chat-panel" id="visitor-chat-panel" aria-labelledby="visitor-chat-title" data-chat-panel inert>
         <header class="visitor-chat-header">
             <span class="visitor-chat-logo"><img src="{{ asset('favicon.png') }}" alt="" width="30" height="30"></span>
             <div><h2 id="visitor-chat-title">Karossy support</h2><p data-chat-status role="status">Chat with our travel team</p></div>
             <button type="button" data-chat-minimize aria-label="Minimise live chat"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
         </header>
+        <p class="visitor-chat-loading" data-chat-loading role="status" hidden>Connecting to chat…</p>
         <form class="visitor-chat-intake" data-chat-intake hidden>
             <h3>How can we help?</h3>
             <label>Full name<input name="name" autocomplete="name" maxlength="120" required></label>
