@@ -6,6 +6,7 @@ use App\Models\CrmConversation;
 use App\Models\CrmMailbox;
 use App\Models\CrmMessage;
 use App\Models\User;
+use App\Support\EmailReplyMarkup;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
@@ -46,6 +47,11 @@ final class InboxReply
             || ! filter_var($source->from_address, FILTER_VALIDATE_EMAIL)) {
             throw ValidationException::withMessages(['body' => 'This email is missing a valid Zoho message ID or sender address.']);
         }
+        $html = isset($data['body_html']) ? EmailReplyMarkup::clean($data['body_html']) : null;
+        $body = $html !== null ? EmailReplyMarkup::text($html) : trim($data['body'] ?? '');
+        if ($body === '' || mb_strlen($body) > 30000) {
+            throw ValidationException::withMessages(['body' => 'Write a reply of up to 30,000 characters.']);
+        }
         $message = CrmMessage::firstOrCreate(['id' => $data['reply_id']], [
             'conversation_id' => $conversation->id,
             'customer_id' => $conversation->customer_id,
@@ -58,8 +64,8 @@ final class InboxReply
             'from_address' => $mailbox['address'],
             'to_address' => $source->from_address,
             'subject' => $source->subject ?? $conversation->subject,
-            'body' => $data['body'],
-            'metadata' => ['mailbox' => $mailbox['address'], 'in_reply_to' => $source->id],
+            'body' => $body,
+            'metadata' => ['mailbox' => $mailbox['address'], 'in_reply_to' => $source->id, 'body_html' => $html],
         ]);
         abort_unless($message->conversation_id === $conversation->id && $message->sender_user_id === $staff->id
             && $message->direction === 'outbound' && ($message->metadata['in_reply_to'] ?? null) === $source->id, 409);
@@ -72,8 +78,8 @@ final class InboxReply
                 'action' => 'reply',
                 'fromAddress' => $message->from_address,
                 'toAddress' => $message->to_address,
-                'content' => $message->body,
-                'mailFormat' => 'plaintext',
+                'content' => $html ?? $message->body,
+                'mailFormat' => $html !== null ? 'html' : 'plaintext',
             ], $mailbox['refresh_token'] ?? null);
         } catch (ZohoRequestException $error) {
             $message->update(['status' => $error->deliveryUnknown ? 'delivery_unknown' : 'failed']);

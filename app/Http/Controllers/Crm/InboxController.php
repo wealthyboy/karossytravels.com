@@ -7,6 +7,7 @@ use App\Models\CrmConversation;
 use App\Models\CrmMailbox;
 use App\Models\CrmMessage;
 use App\Services\Zoho\InboxReply;
+use App\Support\EmailReplyMarkup;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -61,25 +62,30 @@ final class InboxController extends Controller
         ]);
     }
 
-    public function show(CrmConversation $conversation, InboxReply $reply): View
+    public function show(Request $request, CrmConversation $conversation, InboxReply $reply): View
     {
         $conversation->load(['customer', 'booking.order', 'assignee']);
         $messages = $conversation->messages()->reorder()->with('sender:id,name')
             ->orderByRaw('COALESCE(sent_at, created_at) DESC')->latest('id')->paginate(30);
         $source = $conversation->messages()->reorder()->where('direction', 'inbound')->latest('sent_at')->latest('created_at')->first();
+        $draft = $request->old('body_html');
+        $draftText = $request->old('body');
 
         return view('crm.inbox.show', [
             'conversation' => $conversation,
             'messages' => $messages,
             'replyTo' => $source && filter_var($source->from_address, FILTER_VALIDATE_EMAIL) ? $source : null,
             'mailbox' => $reply->connection($conversation)['address'] ?? null,
+            'draftHtml' => is_string($draft) ? EmailReplyMarkup::clean($draft) : '',
+            'draftText' => is_string($draftText) ? $draftText : '',
         ]);
     }
 
     public function reply(Request $request, CrmConversation $conversation, InboxReply $replies): RedirectResponse
     {
         $message = $replies->send($conversation, $request->user(), $request->validate([
-            'body' => ['required', 'string', 'max:30000'],
+            'body' => ['required_without:body_html', 'nullable', 'string', 'max:30000'],
+            'body_html' => ['nullable', 'string', 'max:120000'],
             'reply_id' => ['required', 'uuid'],
             'message_id' => ['required', 'uuid'],
         ]));
@@ -88,7 +94,7 @@ final class InboxController extends Controller
 
         return match ($message->status) {
             'sent' => $redirect->with('success', 'Reply sent from '.$message->from_address.'.'),
-            'failed' => $redirect->withInput($request->only('body'))->withErrors(['body' => 'Zoho could not send this reply. Check the mailbox connection, then try again.']),
+            'failed' => $redirect->withInput($request->only('body', 'body_html'))->withErrors(['body' => 'Zoho could not send this reply. Check the mailbox connection, then try again.']),
             'sending' => $redirect->withErrors(['body' => 'This reply was already submitted. Check Zoho Sent if its status does not update.']),
             default => $redirect->withErrors(['body' => 'Zoho could not confirm delivery. Check Zoho Sent before sending again.']),
         };

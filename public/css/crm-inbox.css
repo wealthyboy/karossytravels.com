@@ -1,0 +1,156 @@
+.inbox-page-heading { align-items: center; gap: 1rem; }
+.inbox-page-heading h1 { overflow-wrap: anywhere; }
+.inbox-page-heading p { overflow-wrap: anywhere; }
+.inbox-page-heading > .crm-button { flex: none; }
+.inbox-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .85rem; margin: 0 0 1rem; }
+.inbox-metric {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    min-width: 0;
+    padding: 1rem;
+    border: 1px solid var(--crm-line);
+    border-radius: .85rem;
+    background: #fff;
+}
+.inbox-metric dt { font-size: .875rem; font-weight: 600; color: #53647d; }
+.inbox-metric dd { margin: 0; font-size: 1.6rem; line-height: 1.25; font-weight: 750; }
+.inbox-icon { display: inline-grid; flex: none; place-items: center; width: 2.35rem; height: 2.35rem; border-radius: .65rem; font-size: 1.05rem; }
+.inbox-icon-open { background: #eaf4fa; color: #17678d; }
+.inbox-icon-pending { background: #fff3db; color: #8a580b; }
+.inbox-icon-assignment { background: #f0ebfa; color: #65449a; }
+
+.inbox-list { container: inbox / inline-size; }
+.inbox-list-heading { display: flex; justify-content: space-between; align-items: baseline; gap: .65rem; padding: 1.05rem 1.2rem; }
+.inbox-list-heading h2, .inbox-thread-details h2, .inbox-compose h2 { margin: 0; font-size: 1.1rem; }
+.inbox-list-heading > span { color: #596983; font-size: .84rem; }
+.inbox-filters {
+    display: grid;
+    grid-template-columns: minmax(9rem, 1.65fr) repeat(2, minmax(6rem, 1fr)) auto;
+    align-items: end;
+    gap: .7rem;
+    padding: 0 1.2rem 1.1rem;
+}
+.inbox-filters label { display: block; margin-bottom: .25rem; color: #44546e; font-size: .8rem; font-weight: 700; }
+.inbox-filters .form-select, .inbox-thread-details .form-select { min-height: 2.55rem; border-color: #cbd5e4; border-radius: .55rem; font-size: .875rem; }
+.inbox-filter-actions { display: flex; align-items: center; gap: .6rem; }
+.inbox-filter-actions a { font-size: .85rem; font-weight: 600; }
+.inbox-list-columns, .inbox-row {
+    display: grid;
+    grid-template-columns: minmax(11rem, 2.4fr) minmax(8rem, 1.35fr) minmax(5rem, .85fr) minmax(5.3rem, .7fr) minmax(5.6rem, auto);
+    align-items: center;
+    gap: .9rem;
+    padding: .85rem 1.2rem;
+}
+.inbox-list-columns { border-block: 1px solid var(--crm-line); background: #f7f9fc; color: #53647d; font-size: .77rem; font-weight: 700; }
+.inbox-rows { margin: 0; padding: 0; list-style: none; }
+.inbox-row { position: relative; border-bottom: 1px solid var(--crm-line); }
+.inbox-row:last-child { border-bottom: 0; border-radius: 0 0 .85rem .85rem; }
+.inbox-row:hover, .inbox-row:focus-within { background: #f5f9fd; }
+.inbox-row-main, .inbox-row-state { display: flex; align-items: center; gap: .65rem; min-width: 0; }
+.inbox-row-copy { display: grid; min-width: 0; gap: .12rem; }
+.inbox-row-link { width: fit-content; max-width: 100%; color: var(--crm-ink); font-weight: 750; text-decoration: none; overflow-wrap: anywhere; }
+.inbox-row-link::after { position: absolute; inset: 0; content: ""; }
+.inbox-row-link:focus-visible { outline: none; }
+.inbox-row-link:focus-visible::after { outline: 2px solid var(--crm-blue); outline-offset: -2px; border-radius: .25rem; }
+.inbox-row-link:hover { color: var(--crm-blue); }
+.inbox-row-sender { font-size: .82rem; color: #44546e; overflow-wrap: anywhere; }
+.inbox-row-preview { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #596983; font-size: .8rem; }
+.inbox-row-mailbox, .inbox-row-assignee, .inbox-row-date { min-width: 0; overflow-wrap: anywhere; color: #53647d; font-size: .8rem; }
+.inbox-row-state { justify-content: space-between; color: #667890; }
+.inbox-state { display: inline-block; border-radius: 1rem; padding: .22rem .56rem; font-size: .76rem; font-weight: 700; white-space: nowrap; }
+.inbox-state-open { background: #e7f3fa; color: #116387; }
+.inbox-state-pending { background: #fff1d5; color: #805307; }
+.inbox-state-closed { background: #e9f4ee; color: #27634c; }
+.inbox-empty { display: flex; align-items: center; gap: .8rem; padding: 1.25rem; color: #53647d; }
+.inbox-empty p { margin: .15rem 0 0; }
+.inbox-pagination { padding: .8rem 1.2rem 0; }
+
+.inbox-back { display: inline-flex; align-items: center; gap: .4rem; margin-bottom: .7rem; color: var(--crm-blue); font-size: .87rem; font-weight: 700; text-decoration: none; }
+.inbox-thread-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(12rem, 16rem); align-items: start; gap: 1rem; }
+.inbox-thread-main { grid-column: 1; grid-row: 1; display: grid; gap: 1rem; min-width: 0; }
+.inbox-thread-details { grid-column: 2; grid-row: 1; min-width: 0; padding: 1.1rem; }
+.inbox-thread-details dl { margin: 1rem 0; display: grid; gap: .75rem; }
+.inbox-thread-details dt, .inbox-thread-details label { font-size: .78rem; font-weight: 700; color: #53647d; }
+.inbox-thread-details dd { margin: .1rem 0 0; overflow-wrap: anywhere; }
+.inbox-thread-details button { margin-top: .65rem; width: 100%; }
+.inbox-thread { overflow: hidden; }
+.inbox-message { border-top: 1px solid var(--crm-line); padding: 1rem 1.2rem 1.15rem; }
+.inbox-message-outbound { background: #f8fbfd; }
+.inbox-message-header { display: flex; align-items: flex-start; gap: .65rem; }
+.inbox-message-person { display: grid; flex: 1; min-width: 0; gap: .15rem; overflow-wrap: anywhere; }
+.inbox-message-person span, .inbox-message-time { color: #53647d; font-size: .8rem; }
+.inbox-message-time { display: grid; justify-items: end; gap: .2rem; text-align: right; }
+.inbox-message-time time { white-space: nowrap; }
+.inbox-message-body { margin-top: .85rem; overflow-wrap: anywhere; line-height: 1.65; }
+.inbox-plain-text { white-space: pre-wrap; }
+.inbox-rich-text p { margin: 0 0 .6em; }
+.inbox-rich-text blockquote { margin: .75em 0; padding-left: .8em; border-left: 3px solid #cbd8e5; }
+.inbox-rich-text > :last-child { margin-bottom: 0; }
+
+.inbox-compose { padding: 1.1rem 1.2rem; scroll-margin-top: 1rem; }
+.inbox-compose h2 { display: flex; align-items: center; gap: .4rem; margin-bottom: .75rem; }
+.inbox-compose h2 i { color: var(--crm-blue); }
+.inbox-compose-note { margin: 0; color: #53647d; }
+.inbox-compose-addresses { display: grid; gap: .35rem; margin: 0 0 .8rem; font-size: .84rem; }
+.inbox-compose-addresses > div { display: grid; grid-template-columns: 2.7rem minmax(0, 1fr); gap: .4rem; }
+.inbox-compose-addresses dt { color: #53647d; }
+.inbox-compose-addresses dd { margin: 0; overflow-wrap: anywhere; }
+.inbox-compose-footer { display: flex; justify-content: flex-end; margin-top: .85rem; }
+.inbox-editor { position: relative; border: 1px solid #cbd5e4; border-radius: .65rem; }
+.inbox-editor [hidden], .inbox-compose [hidden] { display: none !important; }
+.inbox-editor:focus-within { border-color: var(--crm-blue); }
+.inbox-editor-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem; padding: .38rem .5rem; background: #f7f9fc; border-bottom: 1px solid var(--crm-line); border-radius: .6rem .6rem 0 0; }
+.inbox-editor-tools button {
+    position: relative;
+    width: 2.15rem;
+    height: 2.15rem;
+    padding: 0;
+    border: 0;
+    border-radius: .38rem;
+    color: #344762;
+    background: transparent;
+    font-size: 1.12rem;
+}
+.inbox-editor-tools button:hover, .inbox-editor-tools button[aria-pressed="true"] { color: #105b7c; background: #e5f0f8; }
+.inbox-editor-tools button:focus-visible { outline: 2px solid var(--crm-blue); outline-offset: 1px; }
+.inbox-editor-separator { margin: 0 .18rem; height: 1.1rem; width: 1px; background: #d5dfeb; }
+.inbox-editor-remove-mark { position: absolute; left: 50%; top: 50%; width: 1.15rem; height: 1.5px; background: currentColor; transform: translate(-50%, -50%) rotate(-55deg); }
+.inbox-editor-link { padding: .65rem; border-bottom: 1px solid var(--crm-line); background: #f7f9fc; }
+.inbox-editor-link label { display: block; margin-bottom: .25rem; font-size: .8rem; font-weight: 700; }
+.inbox-editor-link > div { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; }
+.inbox-editor-link input { flex: 1 1 11rem; min-width: 0; }
+.inbox-editor-content { position: relative; min-height: 13rem; max-height: 28rem; overflow: auto; padding: .85rem 1rem; overflow-wrap: anywhere; white-space: pre-wrap; line-height: 1.6; }
+.inbox-editor-content:focus { outline: 0; }
+.inbox-editor-content.is-empty::before { position: absolute; color: #667890; content: attr(data-placeholder); pointer-events: none; }
+.inbox-editor-error { margin: .45rem 0 0; font-size: .85rem; color: #a02636; }
+
+@container inbox (max-width: 48rem) {
+    .inbox-list-columns { display: none; }
+    .inbox-row { grid-template-columns: minmax(0, 1fr) auto; column-gap: .65rem; row-gap: .45rem; }
+    .inbox-row:first-child { border-top: 1px solid var(--crm-line); }
+    .inbox-row-main { grid-column: 1; grid-row: 1 / 3; }
+    .inbox-row-date { grid-column: 2; grid-row: 1; text-align: right; }
+    .inbox-row-state { grid-column: 2; grid-row: 2; justify-content: flex-end; }
+    .inbox-row-mailbox { grid-column: 1; padding-left: 3rem; }
+    .inbox-row-assignee { grid-column: 2; text-align: right; }
+}
+@container inbox (max-width: 34rem) {
+    .inbox-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .inbox-filters > :first-child, .inbox-filter-actions { grid-column: 1 / -1; }
+}
+@media (max-width: 1050px) {
+    .inbox-thread-layout { grid-template-columns: minmax(0, 1fr); }
+    .inbox-thread-details { grid-column: 1; grid-row: 2; }
+}
+@media (max-width: 600px) {
+    .inbox-page-heading { align-items: flex-start; }
+    .inbox-thread-layout { padding-bottom: 3rem; }
+    .inbox-metrics { gap: .45rem; }
+    .inbox-metric { padding: .65rem .55rem; gap: .35rem; flex-direction: column; align-items: flex-start; }
+    .inbox-metric dt { font-size: .76rem; }
+    .inbox-metric dd { font-size: 1.25rem; }
+    .inbox-message-header { flex-wrap: wrap; }
+    .inbox-message-time { flex-basis: 100%; justify-items: start; padding-left: 3rem; text-align: left; }
+    .inbox-list-heading, .inbox-row, .inbox-message, .inbox-compose, .inbox-filters { padding-inline: .8rem; }
+}

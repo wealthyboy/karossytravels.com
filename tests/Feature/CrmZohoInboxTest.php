@@ -163,6 +163,48 @@ final class CrmZohoInboxTest extends TestCase
         $this->get(route('crm.inbox.show', $conversation))->assertOk()->assertSee('Delivery unconfirmed');
     }
 
+    public function test_formatted_replies_are_cleaned_before_sending_and_render_in_the_thread(): void
+    {
+        $mailbox = $this->connect('Bookings', '100', '10', 'bookings-refresh');
+        [$conversation, $source] = $this->conversation($mailbox);
+        $source->update(['body' => '<b>Plain incoming text</b>']);
+        Http::fake([
+            'https://accounts.zoho.eu/oauth/v2/token' => Http::response(['access_token' => 'bookings-access']),
+            'https://mail.zoho.eu/api/accounts/100/messages/99' => Http::response(['status' => ['code' => 200]]),
+        ]);
+        $replyId = Str::uuid()->toString();
+        $url = route('crm.inbox.reply', $conversation);
+        $this->actingAs($this->staff());
+        $this->post($url, [
+            'message_id' => $source->id,
+            'reply_id' => Str::uuid()->toString(),
+            'body_html' => '<p><br>&nbsp;</p><script>bad()</script>',
+        ])->assertSessionHasErrors('body');
+        Http::assertNothingSent();
+
+        $this->post($url, [
+            'message_id' => $source->id,
+            'reply_id' => $replyId,
+            'body_html' => '<p onclick="bad()"><b>À bientôt</b> <em>Traveller</em></p>'
+                .'<ul><li><a href="https://example.test/trips">Trips</a></li></ul>'
+                .'<a href="jav&#x09;ascript:bad()">Hidden URL</a><img src="x" onerror="bad()">'
+                .'<script>bad()</script><svg><script>bad()</script></svg>',
+        ])->assertRedirect(route('crm.inbox.show', $conversation))->assertSessionHasNoErrors();
+
+        $saved = CrmMessage::findOrFail($replyId);
+        $this->assertSame("À bientôt Traveller\nTrips\nHidden URL", $saved->body);
+        $this->assertStringNotContainsString('bad()', $saved->metadata['body_html']);
+        $this->assertStringNotContainsString('javascript', $saved->metadata['body_html']);
+        $this->assertStringContainsString('<strong>À bientôt</strong>', $saved->metadata['body_html']);
+        Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/messages/99')
+            && $request['mailFormat'] === 'html'
+            && $request['content'] === $saved->metadata['body_html']);
+        $this->get(route('crm.inbox.show', $conversation))->assertOk()
+            ->assertSee('<strong>À bientôt</strong>', false)
+            ->assertSee('href="https://example.test/trips"', false)
+            ->assertSee('&lt;b&gt;Plain incoming text&lt;/b&gt;', false);
+    }
+
     public function test_only_active_crm_staff_get_alerts_for_recently_imported_email(): void
     {
         $mailbox = $this->connect('Bookings', '100', '10', 'bookings-refresh');
