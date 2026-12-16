@@ -26,7 +26,7 @@
                 @endphp
                 <article class="hotel-offer-card hotel-result-enter" data-hotel-result-card data-rating="{{ (float) ($offer['rating'] ?? 0) }}" data-breakfast="{{ $offer['breakfast_included'] ? '1' : '0' }}" data-refundable="{{ $offer['refundable'] ? '1' : '0' }}" data-price="{{ (int) $offer['price']['nightly_minor'] }}">
                     <div class="hotel-offer-image" data-hotel-image-slider>
-                        <div class="hotel-offer-image-track">@foreach($hotelImages as $imageIndex => $hotelImage)<img src="{{ $hotelImage }}" alt="{{ $offer['name'] }} view {{ $imageIndex + 1 }}" loading="lazy" data-hotel-slide @class(['active' => $loop->first])>@endforeach</div>
+                        <div class="hotel-offer-image-track">@foreach($hotelImages as $imageIndex => $hotelImage)<img src="{{ $hotelImage }}" alt="{{ $offer['booking_mode'] === 'request' ? 'Illustrative hotel photo' : $offer['name'].' view '.($imageIndex + 1) }}" loading="lazy" data-hotel-slide @class(['active' => $loop->first])>@endforeach</div>
                         <div class="hotel-image-dots" aria-label="Hotel images">@foreach($hotelImages as $imageIndex => $hotelImage)<button type="button" @class(['active' => $loop->first]) data-hotel-image-dot data-hotel-image-index="{{ $imageIndex }}" aria-label="Show image {{ $imageIndex + 1 }}"></button>@endforeach</div>
                     </div>
                     <div class="hotel-offer-content">
@@ -46,7 +46,7 @@
                             <small>From, per night</small>
                             <strong>{{ $money($offer['price']['nightly_minor'], $offer['price']['currency']) }}</strong>
                             <span>{{ $money($offer['price']['total_minor'], $offer['price']['currency']) }} total</span>
-                            <small>Taxes and fees included</small>
+                            @if($offer['booking_mode'] !== 'request' || data_get($offer, 'pricing.tax_inclusive'))<small>Taxes and fees included</small>@endif
                             <a class="btn btn-karossy" href="{{ route('hotels.rooms', $offer['id']) }}">View rooms</a>
                         </div>
                     </div>

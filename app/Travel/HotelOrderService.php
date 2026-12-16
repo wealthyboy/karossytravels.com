@@ -42,6 +42,7 @@ final class HotelOrderService
      */
     public function assertCanCreate(HotelOffer $offer): void
     {
+        $this->assertDirectBooking($offer);
         $offer->loadMissing('search');
         if ($offer->expires_at->isPast()) {
             throw new RuntimeException('This hotel rate has expired. Search again.');
@@ -62,6 +63,7 @@ final class HotelOrderService
     /** @param array<string, mixed> $bookingContact */
     public function create(HotelOffer $offer, Customer $customer, Collection|array $addons = [], array $manualMarkup = [], ?string $specialRequests = null, bool $sendConfirmation = true, array $bookingContact = [], ?int $ownerUserId = null): Order
     {
+        $this->assertDirectBooking($offer);
         $offer->loadMissing('search');
         if ($offer->expires_at->isPast()) {
             throw new BookingCreationException(
@@ -196,6 +198,13 @@ final class HotelOrderService
         $this->travelLogger->record('hotel', 'booking', $offer->provider, ['offer_id' => $offer->id, 'customer_id' => $customer->exists ? $customer->id : null, 'addon_ids' => $addons->pluck('id')->all()], ['order_id' => $order->id, 'status' => $status, 'provider_locator' => $locator], ['session_id' => $offer->search->session_id, 'order_id' => $order->id]);
         if ($sendConfirmation) $this->sendConfirmation($order);
         return $order;
+    }
+
+    private function assertDirectBooking(HotelOffer $offer): void
+    {
+        if (! in_array($offer->provider, ['fake', 'travel_api'], true)) {
+            throw new RuntimeException('This hotel offer requires staff confirmation.');
+        }
     }
 
     public function sendConfirmation(Order $order): void

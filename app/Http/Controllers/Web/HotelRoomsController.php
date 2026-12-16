@@ -31,7 +31,6 @@ final class HotelRoomsController extends Controller
             ->where('hotel_search_id', $offer->hotel_search_id)
             ->where('hotel_code', $offer->hotel_code)
             ->where('expires_at', '>', now())
-            ->orderBy('selling_total_minor')
             ->get()
             ->map(function (HotelOffer $room) use ($currency, $exchangeRates, $nights): array {
                 $converted = $exchangeRates->convertMinor($room->selling_total_minor, $room->currency, $currency);
@@ -42,7 +41,7 @@ final class HotelRoomsController extends Controller
                     'total_minor' => $converted['amount_minor'],
                     'nightly_minor' => (int) round($converted['amount_minor'] / $nights),
                 ];
-            });
+            })->sortBy('total_minor')->values();
 
         if ($rooms->isEmpty()) {
             return redirect()->route('hotels.results', HotelSearchRecovery::parameters($offer->search))

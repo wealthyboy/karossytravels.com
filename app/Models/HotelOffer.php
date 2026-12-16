@@ -22,6 +22,11 @@ final class HotelOffer extends Model
         ];
     }
 
+    public function requiresStaffConfirmation(): bool
+    {
+        return $this->provider === 'amadeus';
+    }
+
     public function search(): BelongsTo
     {
         return $this->belongsTo(HotelSearch::class, 'hotel_search_id');

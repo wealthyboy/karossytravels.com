@@ -59,7 +59,10 @@ final class HotelSearchService
                 ]);
 
                 return [
-                    ...$offer, 'id' => $stored->id,
+                    ...($stored->requiresStaffConfirmation() ? collect($offer)->except('rate_key')->all() : $offer),
+                    'id' => $stored->id,
+                    'booking_mode' => $stored->requiresStaffConfirmation() ? 'request' : 'instant',
+                    'request_url' => $stored->requiresStaffConfirmation() ? route('api.v1.hotels.request', $stored, false) : null,
                     'price' => [
                         'currency' => $price['display_currency'],
                         'total_minor' => $price['display_total_minor'],

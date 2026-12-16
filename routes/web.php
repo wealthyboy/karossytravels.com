@@ -31,6 +31,7 @@ use App\Http\Controllers\Web\HolidayPackageController;
 use App\Http\Controllers\Web\HomeController;
 use App\Http\Controllers\Web\HotelResultsController;
 use App\Http\Controllers\Web\HotelRoomsController;
+use App\Http\Controllers\HotelBookingRequestController;
 use App\Http\Controllers\Web\HotelCheckoutController;
 use App\Http\Controllers\Web\ManageBookingController;
 use App\Http\Controllers\Web\PaystackWebhookController;
@@ -97,6 +98,7 @@ Route::post('/flights/search', WebFlightSearchController::class)->middleware('th
 Route::get('/hotels/results', HotelResultsController::class)->middleware('throttle:30,1')->name('hotels.results');
 Route::post('/hotels/search', [HotelResultsController::class, 'search'])->middleware('throttle:30,1')->name('hotels.search.store');
 Route::get('/hotels/offers/{offer}/rooms', HotelRoomsController::class)->name('hotels.rooms');
+Route::post('/hotels/offers/{offer}/request', HotelBookingRequestController::class)->middleware('throttle:8,1')->name('hotels.request');
 Route::get('/hotels/offers/{offer}/checkout', [HotelCheckoutController::class, 'show'])->name('hotels.checkout');
 Route::post('/hotels/offers/{offer}/checkout/payment', [HotelCheckoutController::class, 'initialize'])->middleware('throttle:5,1')->name('hotels.checkout.payment');
 Route::post('/hotels/offers/{offer}/checkout/verify', [HotelCheckoutController::class, 'verify'])->middleware('throttle:30,1')->name('hotels.checkout.verify');

@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\V1\MobileAuthController;
 use App\Http\Controllers\Api\V1\MobileCheckoutController;
 use App\Http\Controllers\Api\V1\ServiceCatalogController;
 use App\Http\Controllers\Api\V1\ServiceEnquiryController;
+use App\Http\Controllers\HotelBookingRequestController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->name('api.v1.')->group(function (): void {
@@ -36,6 +37,9 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
     Route::post('flights/offers/{offer}/checkout', [MobileCheckoutController::class, 'flight'])
         ->middleware('throttle:10,1')
         ->name('flights.checkout');
+    Route::post('hotels/offers/{offer}/request', HotelBookingRequestController::class)
+        ->middleware('throttle:8,1')
+        ->name('hotels.request');
     Route::post('hotels/offers/{offer}/checkout', [MobileCheckoutController::class, 'hotel'])
         ->middleware('throttle:10,1')
         ->name('hotels.checkout');

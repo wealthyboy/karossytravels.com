@@ -84,9 +84,14 @@ if (page) {
         }, 1700);
     };
 
-    const showError = () => {
+    const showError = (validationMessage) => {
         message.className = 'hotel-search-message alert alert-danger hotel-search-error';
-        message.innerHTML = '<div><i class="bi bi-exclamation-circle"></i><span><strong>Temporary network issue</strong><small>We could not connect to the hotel network. Please check your connection and try again shortly.</small></span></div><button class="btn btn-karossy btn-sm" type="button" data-retry-hotel-search><i class="bi bi-arrow-clockwise"></i> Try again</button>';
+        message.innerHTML = '<div><i class="bi bi-exclamation-circle"></i><span><strong></strong><small></small></span></div>';
+        message.querySelector('strong').textContent = validationMessage ? 'Check your search' : 'Temporary network issue';
+        message.querySelector('small').textContent = validationMessage || 'We could not connect to the hotel network. Please try again shortly.';
+        if (!validationMessage) {
+            message.insertAdjacentHTML('beforeend', '<button class="btn btn-karossy btn-sm" type="button" data-retry-hotel-search><i class="bi bi-arrow-clockwise"></i> Try again</button>');
+        }
     };
 
     const performSearch = async () => {
@@ -99,6 +104,7 @@ if (page) {
         setSearchState('loading');
         setLoadingCopy();
 
+        let validationMessage;
         try {
             const response = await fetch(page.dataset.searchUrl, {
                 method: 'POST',
@@ -111,7 +117,12 @@ if (page) {
                 body: JSON.stringify(criteria),
             });
             const body = await response.json();
-            if (!response.ok) throw new Error(Object.values(body.errors || {}).flat()[0] || body.message || 'Hotel search failed.');
+            if (!response.ok) {
+                if (response.status === 422) {
+                    validationMessage = Object.values(body.errors || {}).flat()[0] || body.message;
+                }
+                throw new Error('Hotel search failed.');
+            }
 
             const propertyCount = Number(body.meta?.property_count || 0);
             const offerCount = Number(body.meta?.offer_count || 0);
@@ -124,7 +135,7 @@ if (page) {
             results.classList.remove('d-none');
             results.setAttribute('aria-busy', 'false');
             sort.classList.toggle('d-none', propertyCount < 2);
-            summary.textContent = `${propertyCount} live ${propertyCount === 1 ? 'property' : 'properties'} · ${offerCount} ${offerCount === 1 ? 'rate' : 'rates'} · Taxes and fees included`;
+            summary.textContent = `${propertyCount} live ${propertyCount === 1 ? 'property' : 'properties'} · ${offerCount} ${offerCount === 1 ? 'rate' : 'rates'}`;
 
             setSearchState('complete');
             status.textContent = 'Search complete. Your hotel options are ready.';
@@ -134,7 +145,7 @@ if (page) {
             setSearchState('error');
             status.textContent = 'Search unavailable. Please try again.';
             await closeSearchModal(startedAt);
-            showError();
+            showError(validationMessage);
         } finally {
             if (statusTimer) window.clearInterval(statusTimer);
             statusTimer = null;

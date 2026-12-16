@@ -61,6 +61,9 @@ final class FlightRevalidationService
             if (! $this->sameFlights($offer->itinerary, $matched['segments'])) {
                 throw new RuntimeException('Amadeus returned a different itinerary. Please search again.');
             }
+            if ($matched['price']['currency'] !== $offer->currency) {
+                throw new RuntimeException('Amadeus changed the fare currency. Please search again.');
+            }
         } else {
             $requestPayload = $this->requestBuilder->build($offer);
             try {

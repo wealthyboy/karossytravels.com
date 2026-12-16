@@ -192,6 +192,14 @@ final class MobileCheckoutController extends Controller
 
     public function hotel(Request $request, HotelOffer $offer, HotelOrderService $orders, ExchangeRateService $rates, PaystackService $paystack): JsonResponse
     {
+        if ($offer->requiresStaffConfirmation()) {
+            return response()->json([
+                'message' => 'Send a booking request so our hotel team can confirm the room.',
+                'error_code' => 'HOTEL_BOOKING_REQUEST_ONLY',
+                'request_url' => route('api.v1.hotels.request', $offer, false),
+            ], 422);
+        }
+
         $request->merge(['phone' => PhoneCountryCodes::normalize((string) $request->input('phone_code', '+234'), $request->input('phone'))]);
         $data = $request->validate([
             'currency' => ['nullable', Rule::in(['NGN', 'USD'])],

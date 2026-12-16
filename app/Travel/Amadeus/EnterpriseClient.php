@@ -3,9 +3,12 @@
 namespace App\Travel\Amadeus;
 
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\Pool;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
+use Throwable;
 
 class EnterpriseClient
 {
@@ -22,6 +25,42 @@ class EnterpriseClient
     public function price(array $offer): array
     {
         return $this->request('/v1/shopping/flight-offers/pricing', ['data' => ['type' => 'flight-offers-pricing', 'flightOffers' => [$offer]]]);
+    }
+
+    public function hotelsByCity(string $city): array
+    {
+        return $this->request('/v1/reference-data/locations/hotels/by-city', [
+            'cityCode' => $city,
+        ], method: 'GET', emptyCodes: [424])['data'] ?? [];
+    }
+
+    public function hotelOffers(array $hotelIds, array $criteria): array
+    {
+        if ($hotelIds === []) {
+            return [];
+        }
+
+        $this->authenticate();
+        $url = $this->host().'/v3/shopping/hotel-offers';
+        $responses = Http::pool(function (Pool $pool) use ($hotelIds, $criteria, $url): void {
+            foreach (array_chunk($hotelIds, 20) as $batch) {
+                $this->authorizedRequest($pool->as(implode(',', $batch)))->get($url, [
+                    ...$criteria, 'hotelIds' => implode(',', $batch),
+                ]);
+            }
+        }, concurrency: 4);
+
+        $properties = [];
+        foreach ($responses as $response) {
+            if ($response instanceof Throwable) {
+                throw new RuntimeException('Amadeus did not respond to the hotel offer search.');
+            }
+            if (! $this->isEmptyHotelSearch($response, [424, 3664])) {
+                array_push($properties, ...($this->decode($response, 'hotel search')['data'] ?? []));
+            }
+        }
+
+        return $properties;
     }
 
     public function createOrder(array $payload): array
@@ -76,21 +115,39 @@ class EnterpriseClient
         $this->tokenExpiresAt = time() + max(0, (int) $body['expires_in'] - 60);
     }
 
-    private function request(string $path, array $payload, array $headers = [], string $method = 'POST'): array
+    private function request(string $path, array $payload, array $headers = [], string $method = 'POST', array $emptyCodes = []): array
     {
         $this->authenticate();
         try {
             // Reservation/issuance writes must never be automatically retried.
-            $request = Http::withToken($this->token)->acceptJson()->asJson()
-                ->timeout((int) ($this->config['timeout'] ?? 45))
-                ->withOptions(['allow_redirects' => false])->withHeaders($headers);
+            $request = $this->authorizedRequest(Http::asJson())->withHeaders($headers);
             $url = $this->host().$path;
-            $response = $method === 'GET' ? $request->get($url) : $request->post($url, $payload);
+            $response = $method === 'GET' ? $request->get($url, $payload) : $request->post($url, $payload);
         } catch (ConnectionException) {
-            throw new RuntimeException('Amadeus did not respond. Reconcile the order before retrying a booking or issuance.');
+            throw new RuntimeException($method === 'GET'
+                ? 'Amadeus did not respond to the lookup.'
+                : 'Amadeus did not respond. Reconcile the order before retrying a booking or issuance.');
         }
 
-        return $this->decode($response, 'request');
+        return $this->isEmptyHotelSearch($response, $emptyCodes) ? ['data' => []] : $this->decode($response, 'request');
+    }
+
+    private function authorizedRequest(PendingRequest $request): PendingRequest
+    {
+        return $request->withToken($this->token)->acceptJson()
+            ->timeout((int) ($this->config['timeout'] ?? 45))
+            ->withOptions(['allow_redirects' => false]);
+    }
+
+    private function isEmptyHotelSearch(Response $response, array $emptyCodes): bool
+    {
+        if ($emptyCodes === [] || ! in_array($response->status(), [400, 404], true)) {
+            return false;
+        }
+
+        $codes = array_map('intval', array_column((array) $response->json('errors', []), 'code'));
+
+        return $codes !== [] && array_diff($codes, $emptyCodes) === [];
     }
 
     private function decode(Response $response, string $operation): array

@@ -3,12 +3,14 @@
 namespace Tests\Feature;
 
 use App\Models\Customer;
+use App\Models\CurrencySetting;
 use App\Models\PricingSetting;
 use App\Models\TravelOffer;
 use App\Travel\FlightSearchService;
 use App\Travel\FlightRevalidationService;
 use App\Travel\LocalFlightHoldService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -62,6 +64,10 @@ final class AmadeusSearchFlowTest extends TestCase
             'amadeus' => ['environment' => 'sandbox', 'client_id' => 'test', 'client_secret' => 'test']]);
         $fixture = json_decode(file_get_contents(base_path('tests/Fixtures/amadeus/search.json')), true);
         $raw = $fixture['data'][0];
+        $raw['price'] = ['currency' => 'USD', 'total' => '500.00', 'grandTotal' => '500.00', 'base' => '400.00'];
+        $raw['travelerPricings'][0]['price'] = ['currency' => 'USD', 'total' => '500.00', 'base' => '400.00'];
+        CurrencySetting::where('code', 'NGN')->update(['enabled' => true, 'manual_rate' => 1500, 'adjustment_type' => 'none']);
+        Cache::put('travel:exchange-rates:USD', ['NGN' => 1300], now()->addHour());
         Http::preventStrayRequests();
         Http::fake([
             '*/security/oauth2/token' => Http::response(['access_token' => 'token', 'expires_in' => 1799]),
@@ -76,6 +82,10 @@ final class AmadeusSearchFlowTest extends TestCase
         ]);
         $offer = TravelOffer::findOrFail($result['offers'][0]['id']);
         self::assertSame('amadeus_sandbox', $result['provider']);
+        self::assertSame('USD', $offer->currency);
+        self::assertSame('NGN', $result['offers'][0]['price']['currency']);
+        self::assertSame($offer->selling_total_minor * 1500, $result['offers'][0]['price']['total_minor']);
+        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/shopping/flight-offers') && $request['currencyCode'] === 'USD');
         self::assertSame($raw, $offer->provider_payload);
         self::assertArrayNotHasKey('provider_payload', $offer->toArray());
         self::assertNotSame(json_encode($raw), $offer->getRawOriginal('provider_payload'));

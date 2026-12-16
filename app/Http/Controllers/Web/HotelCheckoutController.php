@@ -37,6 +37,10 @@ final class HotelCheckoutController extends Controller
 
         $currency = $this->checkoutCurrency($request, $resolver);
         $total = $rates->convertMinor($offer->selling_total_minor, $offer->currency, $currency);
+        if ($offer->requiresStaffConfirmation()) {
+            return view('hotels.request', compact('offer', 'total'));
+        }
+
         $customer = $request->user()
             ? Customer::query()->where('user_id', $request->user()->id)->first()
             : null;
@@ -60,6 +64,13 @@ final class HotelCheckoutController extends Controller
         CheckoutCustomerResolver $customerResolver,
         TravelLogger $logger,
     ): JsonResponse {
+        if ($offer->requiresStaffConfirmation()) {
+            return response()->json([
+                'message' => 'Send a booking request so our hotel team can confirm the room.',
+                'error_code' => 'HOTEL_BOOKING_REQUEST_ONLY',
+            ], 422);
+        }
+
         $phoneCode = (string) $request->input('phone_code', '+234');
         $request->merge([
             'phone_code' => $phoneCode,

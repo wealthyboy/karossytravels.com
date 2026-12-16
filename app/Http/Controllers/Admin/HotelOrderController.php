@@ -16,8 +16,12 @@ use Throwable;
 
 final class HotelOrderController extends Controller
 {
-    public function create(Request $request, HotelOffer $offer, ExchangeRateService $rates): View
+    public function create(Request $request, HotelOffer $offer, ExchangeRateService $rates): View|RedirectResponse
     {
+        if ($offer->requiresStaffConfirmation()) {
+            return redirect()->route('hotels.checkout', $offer);
+        }
+
         abort_if($offer->expires_at->isPast(), 409, 'This hotel rate has expired. Search again.');
         $offer->load('search');
         $customers = Customer::query()->where('status', 'active')

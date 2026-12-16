@@ -41,7 +41,7 @@ final class SearchRequestBuilder
         }
 
         return [
-            'currencyCode' => strtoupper($criteria['currency'] ?? 'NGN'),
+            'currencyCode' => 'USD',
             'originDestinations' => $destinations,
             'travelers' => $travelers,
             'sources' => ['GDS'],

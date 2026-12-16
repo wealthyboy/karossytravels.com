@@ -6,6 +6,7 @@ use App\Models\GeneralSetting;
 use App\Support\SocialLinks;
 use App\Travel\Contracts\FlightProvider;
 use App\Travel\Contracts\HotelProvider;
+use App\Travel\Providers\AmadeusHotelProvider;
 use App\Travel\Providers\FakeFlightProvider;
 use App\Travel\Providers\FakeHotelProvider;
 use App\Travel\Providers\TravelApiFlightProvider;
@@ -72,16 +73,15 @@ class AppServiceProvider extends ServiceProvider
             };
         });
         $this->app->bind(HotelProvider::class, function (): HotelProvider {
-            $provider = (string) config('services.travel.provider');
+            $provider = config('services.travel.hotel_provider') ?: config('services.travel.provider');
 
-            // Flights and hotels share the provider switch, so enforce the same
-            // production boundary for both inventory paths.
             if ($this->app->environment('production') && $provider === 'fake') {
                 throw new \LogicException('The fake travel provider cannot be used in production.');
             }
 
             return match ($provider) {
                 'fake' => new FakeHotelProvider,
+                'amadeus' => $this->app->make(AmadeusHotelProvider::class),
                 'travel_api' => $this->app->make(TravelApiHotelProvider::class),
                 default => throw new \InvalidArgumentException('Unsupported travel integration configured.'),
             };

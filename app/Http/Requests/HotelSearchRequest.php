@@ -52,8 +52,19 @@ final class HotelSearchRequest extends FormRequest
                 return;
             }
             $rooms = (int) $this->input('rooms');
-            if ((int) $this->input('adults') % $rooms !== 0 || (int) $this->input('children', 0) % $rooms !== 0) {
-                $validator->errors()->add('rooms', 'Sabre requires the same adult and child counts in each room. For different room occupancies, search rooms separately.');
+            $provider = config('services.travel.hotel_provider') ?: config('services.travel.provider');
+            $adults = (int) $this->input('adults');
+            $children = (int) $this->input('children', 0);
+            if ($provider === 'amadeus') {
+                if ($children > 0) {
+                    $validator->errors()->add('children', 'For stays with children, contact Karossy for room availability and pricing.');
+                }
+                if ($adults > 9 * $rooms) {
+                    $validator->errors()->add('adults', 'Select up to nine adults per room.');
+                }
+            }
+            if ($adults % $rooms !== 0 || $children % $rooms !== 0) {
+                $validator->errors()->add('rooms', 'Rooms must have the same number of adults and children. For different room occupancies, search rooms separately.');
             }
         }];
     }

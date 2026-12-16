@@ -8,6 +8,7 @@ final class EnquiryForms
         'help' => 'Help centre', 'contact' => 'Contact us', 'cancellation' => 'Cancellation support',
         'business_travel' => 'Business travel', 'partnership' => 'Partnership', 'careers' => 'Careers',
         'study_abroad' => 'Study abroad', 'car_hire' => 'Car hire', 'visa_enquiry' => 'Visa enquiry', 'driver' => 'Driver partnership',
+        'hotel_booking' => 'Hotel booking request',
     ];
 
     public static function pages(): array

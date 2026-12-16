@@ -25,7 +25,7 @@
         </div>
 
         <div class="hotel-detail-gallery" aria-label="Property gallery">
-            <div class="hotel-gallery-main"><img src="{{ $hotelImage() }}" alt="{{ $offer->name }}"><span><strong>{{ $offer->name }}</strong><small>Karossy selected property view</small></span></div>
+            <div class="hotel-gallery-main"><img src="{{ $hotelImage() }}" alt="{{ $offer->name }}"><span><strong>{{ $offer->name }}</strong><small>{{ $offer->requiresStaffConfirmation() ? 'Illustrative photo' : 'Karossy selected property view' }}</small></span></div>
             <div class="hotel-gallery-tile gallery-lobby"><img src="{{ $hotelImage(1) }}" alt="Hotel lobby"><span>Lobby</span></div>
             <div class="hotel-gallery-tile gallery-room"><img src="{{ $hotelImage(2) }}" alt="Hotel room"><span>Rooms</span></div>
             <div class="hotel-gallery-tile gallery-dining"><img src="{{ $hotelImage(3) }}" alt="Hotel dining"><span>Dining</span></div>
@@ -34,7 +34,7 @@
 
         <div class="hotel-detail-overview">
             <main>
-                <span class="public-eyebrow">Karossy verified stay</span>
+                <span class="public-eyebrow">{{ $offer->requiresStaffConfirmation() ? 'Hotel details' : 'Karossy verified stay' }}</span>
                 <div class="hotel-detail-title-row">
                     <div><h1>{{ $offer->name }}</h1><p><i class="bi bi-geo-alt-fill"></i> {{ $propertyAddress ?: 'Location details available with your reservation' }}</p></div>
                     @if($offer->rating)<div class="hotel-detail-score"><span><strong>{{ number_format($offer->rating, 1) }}</strong><small>/ 5</small></span><div><b>{{ $ratingLabel }}</b><small>Property rating</small></div></div>@endif
@@ -87,7 +87,7 @@
                 <article class="hotel-room-card hotel-room-card-premium">
                     <div class="hotel-room-visual"><img src="{{ $hotelImage($index + 5) }}" alt="{{ $room['offer']->room_name ?: 'Available hotel room' }}" loading="lazy"><span>{{ $room['offer']->room_name ?: 'Available room' }}</span></div>
                     <div class="hotel-room-copy"><div><h3>{{ $room['offer']->room_name ?: 'Available room' }}</h3><p>{{ $room['offer']->rate_name ?: 'Best available rate' }}</p><div class="hotel-room-benefits"><span class="positive"><i class="bi bi-check2"></i> Live rate</span>@if($room['offer']->breakfast_included)<span class="positive"><i class="bi bi-cup-hot"></i> Breakfast included</span>@else<span><i class="bi bi-cup-hot"></i> Room only</span>@endif<span class="{{ $room['offer']->refundable ? 'positive' : '' }}"><i class="bi {{ $room['offer']->refundable ? 'bi-check-circle' : 'bi-info-circle' }}"></i> {{ $room['offer']->refundable ? 'Refundable' : 'Cancellation rules apply' }}</span></div></div></div>
-                    <div class="hotel-room-price"><small>Price per night</small><strong>{{ $money($room['nightly_minor'], $room['currency']) }}</strong><span>{{ $money($room['total_minor'], $room['currency']) }} total</span><small>Taxes and fees included</small><a class="btn btn-karossy" href="{{ route('hotels.checkout', $room['offer']) }}">Reserve</a></div>
+                    <div class="hotel-room-price"><small>Price per night</small><strong>{{ $money($room['nightly_minor'], $room['currency']) }}</strong><span>{{ $money($room['total_minor'], $room['currency']) }} total</span>@if(!$room['offer']->requiresStaffConfirmation() || data_get($room['offer']->pricing, 'tax_inclusive'))<small>Taxes and fees included</small>@endif<a class="btn btn-karossy" href="{{ route('hotels.checkout', $room['offer']) }}">{{ $room['offer']->requiresStaffConfirmation() ? 'Request room' : 'Reserve' }}</a></div>
                 </article>
             @endforeach
         </div>

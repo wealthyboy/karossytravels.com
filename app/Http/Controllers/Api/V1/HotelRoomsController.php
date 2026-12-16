@@ -18,7 +18,7 @@ final class HotelRoomsController extends Controller
             return response()->json(['message' => 'These hotel rates have expired. Please run a new search.'], 410);
         }
 
-        $currency = strtoupper((string) $request->query('currency', $offer->currency));
+        $currency = strtoupper((string) $request->query('currency', $offer->search->currency));
         if (! in_array($currency, ['NGN', 'USD', 'GBP', 'EUR'], true)) {
             $currency = $offer->currency;
         }
@@ -27,13 +27,14 @@ final class HotelRoomsController extends Controller
             ->where('hotel_search_id', $offer->hotel_search_id)
             ->where('hotel_code', $offer->hotel_code)
             ->where('expires_at', '>', now())
-            ->orderBy('selling_total_minor')
             ->get()
             ->map(function (HotelOffer $room) use ($currency, $rates, $nights): array {
                 $converted = $rates->convertMinor($room->selling_total_minor, $room->currency, $currency);
 
                 return [
                     'id' => $room->id,
+                    'booking_mode' => $room->requiresStaffConfirmation() ? 'request' : 'instant',
+                    'request_url' => $room->requiresStaffConfirmation() ? route('api.v1.hotels.request', $room, false) : null,
                     'name' => $room->room_name ?: $room->rate_name ?: 'Available room',
                     'rate_name' => $room->rate_name,
                     'refundable' => $room->refundable,
@@ -45,7 +46,7 @@ final class HotelRoomsController extends Controller
                     ],
                     'expires_at' => $room->expires_at?->toIso8601String(),
                 ];
-            })->values();
+            })->sortBy('price.total_minor')->values();
 
         return ApiResponse::success($request, [
             'property' => ['name' => $offer->name, 'rating' => $offer->rating, 'location' => $offer->location],
