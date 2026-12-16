@@ -18,7 +18,7 @@
         <div class="crm-visitor-chat-thread" data-chat-thread role="log" aria-label="Conversation messages" tabindex="0"></div>
         <form class="crm-visitor-chat-compose" data-chat-form hidden>
             <label class="visually-hidden" for="crm-visitor-chat-reply">Reply to customer</label>
-            <textarea id="crm-visitor-chat-reply" name="body" rows="2" maxlength="12000" placeholder="Write a reply…" required></textarea>
+            <textarea id="crm-visitor-chat-reply" name="body" rows="2" maxlength="12000" placeholder="Write a reply…" enterkeyhint="send" data-chat-enter-to-send required></textarea>
             <button type="submit" aria-label="Send reply"><i class="bi bi-send" aria-hidden="true"></i></button>
         </form>
         <p class="crm-visitor-chat-error" data-chat-error role="status" hidden></p>

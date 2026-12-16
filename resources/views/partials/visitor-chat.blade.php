@@ -23,7 +23,7 @@
                     <input id="visitor-chat-phone-number" name="phone" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="32" required>
                 </div>
             </div>
-            <label>Message<textarea name="body" rows="3" maxlength="4000" required></textarea></label>
+            <label>Message<textarea name="body" rows="3" maxlength="4000" enterkeyhint="send" data-chat-enter-to-send required></textarea></label>
             <small>We use your name and number to help with this conversation.</small>
             <button class="btn btn-karossy" type="submit">Start chat <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
         </form>
@@ -34,7 +34,7 @@
             </div>
             <form class="visitor-chat-compose" data-chat-reply>
                 <label class="visually-hidden" for="visitor-chat-message">Message</label>
-                <textarea id="visitor-chat-message" name="body" rows="2" maxlength="4000" placeholder="Write a message…" required></textarea>
+                <textarea id="visitor-chat-message" name="body" rows="2" maxlength="4000" placeholder="Write a message…" enterkeyhint="send" data-chat-enter-to-send required></textarea>
                 <button type="submit" class="btn btn-karossy" aria-label="Send message"><i class="bi bi-send-fill" aria-hidden="true"></i></button>
             </form>
             <div class="visitor-chat-actions">

@@ -6,6 +6,17 @@ import './admin-flight-search';
 
 const navigationSubmitState = createNavigationSubmitState(window);
 
+document.addEventListener('keydown', event => {
+    const input = event.target;
+    if (event.key !== 'Enter' || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey ||
+        event.isComposing || event.keyCode === 229 || event.defaultPrevented ||
+        !(input instanceof HTMLTextAreaElement) || !input.hasAttribute('data-chat-enter-to-send')) return;
+
+    event.preventDefault();
+    const send = input.form?.querySelector('button[type="submit"]');
+    if (send && !send.disabled && !event.repeat) input.form.requestSubmit(send);
+});
+
 document.addEventListener('click', event => {
     const openButton = event.target.closest('[data-open-public-filters]');
     const closeButton = event.target.closest('[data-close-public-filters]');
