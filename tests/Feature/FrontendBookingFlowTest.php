@@ -349,7 +349,8 @@ final class FrontendBookingFlowTest extends TestCase
         $this->assertSame('jacob.owner@example.com', $ownerCustomer->email);
         $this->assertNull($ownerCustomer->passport_number);
 
-        Mail::assertSent(BookingConfirmation::class, fn (BookingConfirmation $mail): bool => $mail->hasTo('ada.contact@example.com'));
+        Mail::assertSent(BookingConfirmation::class, fn (BookingConfirmation $mail): bool =>
+            $mail->hasTo('ada.contact@example.com') && $mail->hasBcc('bookings@achusystems.com'));
         Mail::assertSent(PaymentReceipt::class, fn (PaymentReceipt $mail): bool => $mail->hasTo('jacob.owner@example.com'));
         $response->assertJsonPath('reference', $order->reference);
     }

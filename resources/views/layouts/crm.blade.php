@@ -43,7 +43,8 @@
         ]],
         ['id' => 'communications', 'label' => 'Communications', 'icon' => 'bi-chat-dots', 'items' => [
             ['label' => 'Team chat', 'icon' => 'bi-chat-square-text', 'route' => 'crm.chat.index', 'active' => 'crm.chat.*'],
-            ['label' => 'Inbox', 'icon' => 'bi-inboxes', 'route' => 'crm.inbox.index'],
+            ['label' => 'Inbox', 'icon' => 'bi-inboxes', 'route' => 'crm.inbox.index', 'active' => 'crm.inbox.*'],
+            ['label' => 'Mailboxes', 'icon' => 'bi-envelope-gear', 'route' => 'crm.mailboxes.index', 'active' => 'crm.mailboxes.*', 'permission' => 'integrations.manage'],
             ['label' => 'Calls', 'icon' => 'bi-telephone', 'route' => 'crm.calls.index'],
             ['label' => 'Notifications', 'icon' => 'bi-bell', 'module' => 'notifications'],
             ['label' => 'Promotions', 'icon' => 'bi-megaphone', 'module' => 'promotions'],
@@ -126,6 +127,7 @@
 @include('crm.partials-persistent-phone')
 @if(auth()->user()->status === 'active' && ($isOwner || $permissions->has('dashboard.view')))
     @include('crm.chat.visitor-widget')
+    @include('crm.inbox.notification')
 @endif
 <script>
 (() => {

@@ -19,7 +19,7 @@ final class InboxRouter
                 ->sortBy(fn ($user) => CrmConversation::where('assigned_user_id', $user->id)->whereIn('status', ['open', 'pending'])->count())->first();
             if ($agent) {
                 $conversation->update(['assigned_user_id' => $agent->id]);
-                CrmActivity::create(['assigned_user_id' => $agent->id, 'customer_id' => $conversation->customer_id, 'type' => 'email', 'subject' => 'Booking email assigned', 'occurred_at' => now(), 'metadata' => ['conversation_id' => $conversation->id]]);
+                CrmActivity::create(['assigned_user_id' => $agent->id, 'customer_id' => $conversation->customer_id, 'type' => 'email', 'subject' => 'Customer email assigned', 'occurred_at' => now(), 'metadata' => ['conversation_id' => $conversation->id]]);
             }
             return $conversation;
         });

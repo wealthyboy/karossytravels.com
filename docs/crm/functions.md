@@ -21,15 +21,18 @@ Waiting Zoho email conversations are also assigned by the minute routing command
 
 Routing chooses active customer-agent/operations staff with a live session (seen within 90 seconds and active within five minutes), respecting an existing Available/Away/DND/Offline setting. A SIP extension is not required for messaging. Lowest current open chat workload wins; unassigned chats wait for `crm:route-chats` every minute. Only the assigned handler and team managers see a customer chat in the staff workspace. This does not change telephone routing.
 
-## Zoho bookings email
+## Zoho Mail
 
-Mailbox: `bookings@karossytravels.com`. OAuth connection is still required. Set server-only `ZOHO_REGION`, `ZOHO_CLIENT_ID`, `ZOHO_CLIENT_SECRET`, `ZOHO_MAIL_REFRESH_TOKEN` and `ZOHO_MAIL_ACCOUNTS`. Each account object has `address`, `account_id`, `folder_id`. Use a dedicated booking-mail folder; messages in that folder are imported into the existing CRM inbox.
+1. In the Zoho API Console, register a **Server-based Application** with the redirect URI shown in CRM → Communications → Mailboxes. On a dedicated CRM hostname the path is `/mailboxes/zoho/callback`. Local installations with the `/crm` prefix use `/crm/mailboxes/zoho/callback`.
+2. Set `ZOHO_REGION`, `ZOHO_CLIENT_ID` and `ZOHO_CLIENT_SECRET` in the server environment. The region must match the Zoho OAuth app and the mailboxes it authorizes.
+3. In **Mailboxes**, select **Connect Zoho** for `bookings@achusystems.com` and `support@avenuemontaigne.com`. Sign in as the corresponding primary Zoho Mail account and grant access to discover the account and its Inbox, read messages and send replies. Each mailbox has an encrypted refresh token. The page requires `integrations.manage`.
+4. Add more mailboxes on the same page. Edit a mailbox's display name or pause it to stop sync and replies while keeping its history. When moving to the live domain, add and connect the new addresses, then pause the temporary mailboxes when they stop receiving mail.
 
-Use scopes `ZohoMail.messages.READ`, and account/folder read scopes if account discovery is needed. The account URL determines its data-center region. Do not put tokens in the repo or send them in chat. Never change the region to move an account between data centers.
+**Communications → Inbox** lets active CRM staff filter by mailbox, read conversations, send threaded replies from the receiving account and manage conversation status. The CRM records outbound replies and displays cases where Zoho could not confirm the send. Existing legacy account and folder configuration still works through `ZOHO_MAIL_REFRESH_TOKEN` and `ZOHO_MAIL_ACCOUNTS`. Legacy tokens need the message-create scope for replies.
 
-`php artisan crm:sync-zoho-mail` imports full message text, groups Zoho threads by mailbox/account and message thread ID, matches an existing customer by sender email, and assigns new/unassigned conversations to available agents. Repeated imports do not duplicate messages. Email contents are stored as text; remote HTML is not executed. Imports do not create supplier reservations. Incoming Zoho attachments are not imported in this release; chat file uploads are supported separately.
+Website flight and hotel confirmations blind-copy `ZOHO_BOOKING_COPY_TO`, which defaults to `bookings@achusystems.com`. Set this to the new bookings address when switching domains or leave it empty to pause copies. The CRM shows a top-right alert for newly imported emails with a link to the conversation or inbox.
 
-The command runs every minute using the existing Laravel scheduler (`php artisan schedule:run` cron). It scans up to 10,000 messages per configured booking folder and reports a limit error rather than silently claiming completion. Already imported rows survive retries. Large mailboxes should use a focused booking folder. Provider errors are reported without including tokens or email bodies.
+`php artisan crm:sync-zoho-mail` also runs each minute through the Laravel scheduler. The command imports plain-text email bodies, groups messages by account and thread, preserves previously imported records, and reports sync status per connected mailbox. It scans up to 10,000 messages per configured folder. Repeat imports leave existing messages in place. Attachments remain available in Zoho Mail.
 
 ## Marketing
 

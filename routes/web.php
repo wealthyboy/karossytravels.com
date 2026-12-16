@@ -195,7 +195,17 @@ $registerCrmRoutes = function (bool $includeDashboard = true): void {
         Route::resource('campaigns', \App\Http\Controllers\Crm\CampaignController::class)->except(['create', 'edit'])->middleware('permission:marketing.manage');
         Route::post('/campaigns/{campaign}/sync', [\App\Http\Controllers\Crm\CampaignController::class, 'sync'])->middleware(['permission:marketing.manage', 'throttle:5,1'])->name('campaigns.sync');
         Route::get('/integrations', function () {
-            return response()->json(['zoho_region' => config('zoho.region'), 'mailboxes' => collect(config('zoho.mail.accounts'))->map(fn ($account) => ['address' => $account['address'] ?? null]), 'mail_configured' => (bool) (config('zoho.client_id') && config('zoho.client_secret') && config('zoho.mail.refresh_token') && config('zoho.mail.accounts')), 'campaigns_configured' => (bool) (config('zoho.client_id') && config('zoho.client_secret') && config('zoho.campaigns.refresh_token'))]);
+            $zoho = app(\App\Services\Zoho\ZohoClient::class);
+            $mailboxes = \App\Models\CrmMailbox::all();
+            $legacy = collect(config('zoho.mail.accounts'))->pluck('address')->filter()->diff($mailboxes->pluck('address'));
+
+            return response()->json([
+                'zoho_region' => config('zoho.region'),
+                'mailboxes' => $mailboxes->pluck('address')->merge($legacy)->map(fn ($address) => ['address' => $address]),
+                'mail_configured' => $zoho->oauthConfigured() && ($mailboxes->contains(fn ($mailbox) => $mailbox->enabled && $mailbox->connected())
+                    || ($legacy->isNotEmpty() && $zoho->configured('mail'))),
+                'campaigns_configured' => $zoho->configured('campaigns'),
+            ]);
         })->middleware('permission:team.manage')->name('integrations');
     });
 
@@ -215,7 +225,22 @@ $registerCrmRoutes = function (bool $includeDashboard = true): void {
     Route::put('/calls/departments/{queue}', [CrmCallCenterController::class, 'updateDepartment'])->middleware('permission:team.manage')->name('calls.departments.update');
     Route::post('/calls/log', [CrmCallCenterController::class, 'store'])->middleware('permission:dashboard.view')->name('calls.store');
     Route::get('/chat', [\App\Http\Controllers\Crm\ChatController::class, 'workspace'])->middleware([\App\Http\Middleware\RequireActiveCrmStaff::class, 'permission:dashboard.view'])->name('chat.index');
-    Route::get('/inbox', [CrmInboxController::class, 'index'])->middleware('permission:dashboard.view')->name('inbox.index');
+    Route::middleware([\App\Http\Middleware\RequireActiveCrmStaff::class, 'permission:dashboard.view'])->group(function () {
+        Route::get('/inbox', [CrmInboxController::class, 'index'])->name('inbox.index');
+        Route::get('/inbox/notifications', [CrmInboxController::class, 'notifications'])->name('inbox.notifications');
+        Route::get('/inbox/{conversation}', [CrmInboxController::class, 'show'])->whereUuid('conversation')->name('inbox.show');
+        Route::post('/inbox/{conversation}/reply', [CrmInboxController::class, 'reply'])->whereUuid('conversation')->middleware('throttle:20,1')->name('inbox.reply');
+        Route::patch('/inbox/{conversation}', [CrmInboxController::class, 'update'])->whereUuid('conversation')->name('inbox.update');
+
+        Route::prefix('mailboxes')->as('mailboxes.')->middleware('permission:integrations.manage')->group(function () {
+            $controller = \App\Http\Controllers\Crm\MailboxController::class;
+            Route::get('/', [$controller, 'index'])->name('index');
+            Route::post('/', [$controller, 'store'])->name('store');
+            Route::get('/zoho/callback', [$controller, 'callback'])->middleware('throttle:20,1')->block()->name('callback');
+            Route::patch('/{mailbox}', [$controller, 'update'])->name('update');
+            Route::post('/{mailbox}/connect', [$controller, 'connect'])->middleware('throttle:10,1')->block()->name('connect');
+        });
+    });
     Route::get('/travel/flights', [CrmTravelDeskController::class, 'flights'])->middleware('permission:bookings.view')->name('travel.flights.index');
     Route::post('/travel/flights/search', [CrmTravelDeskController::class, 'searchFlights'])->middleware(['permission:bookings.view', 'throttle:30,1'])->name('travel.flights.search');
     Route::post('/travel/flights/offers/{offer}/revalidate', [CrmFlightQuoteController::class, 'revalidate'])->middleware(['permission:bookings.manage', 'throttle:20,1'])->name('travel.flights.revalidate');

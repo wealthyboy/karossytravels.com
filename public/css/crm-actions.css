@@ -90,3 +90,43 @@ body.crm-body{--crm-blue:#1275a6;--crm-brand-hover:#0e6089;--crm-brand-soft:#eaf
 .crm-body .crm-call-answer{border-color:var(--crm-blue);color:#fff}
 .crm-body .crm-call-answer:hover{background:var(--crm-brand-hover)}
 .crm-body .crm-attention-icon.blue,.crm-body .crm-stat-icon.indigo{color:var(--crm-blue);background:var(--crm-brand-soft)}
+
+.crm-mail-alert {
+    position: fixed;
+    top: 1rem;
+    right: max(1rem, env(safe-area-inset-right));
+    z-index: 1090;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: start;
+    gap: .7rem;
+    width: min(22rem, calc(100vw - 2rem));
+    padding: .8rem;
+    border: 1px solid #d6dfeb;
+    border-radius: .85rem;
+    background: #fff;
+    color: var(--crm-ink, #17233f);
+    box-shadow: 0 10px 30px #1825412e;
+    animation: crm-mail-alert-in .2s ease-out;
+}
+
+.crm-mail-alert[hidden] { display: none; }
+.crm-mail-alert-icon {
+    display: grid;
+    place-items: center;
+    width: 2.2rem;
+    height: 2.2rem;
+    border-radius: .65rem;
+    background: #eaf4f9;
+    color: var(--crm-blue, #1275a6);
+}
+.crm-mail-alert-title { margin: 0; font-weight: 700; }
+.crm-mail-alert-subject { margin: .2rem 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crm-mail-alert a { font-size: .875rem; font-weight: 600; }
+.crm-mail-alert button { width: 2rem; height: 2rem; border: 0; border-radius: .45rem; background: #f3f5f9; color: inherit; }
+.crm-mail-alert :focus-visible { outline: 2px solid var(--crm-blue, #1275a6); outline-offset: 2px; }
+@keyframes crm-mail-alert-in {
+    from { opacity: 0; transform: translateY(-.4rem); }
+    to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) { .crm-mail-alert { animation: none; } }

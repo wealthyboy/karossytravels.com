@@ -17,7 +17,14 @@ final class BookingConfirmation extends Mailable
     public function __construct(
         public readonly Order $order,
         public readonly Booking $booking,
-    ) {}
+    ) {
+        $mailbox = config('zoho.mail.booking_copy_to');
+        $customerEmail = data_get($order->customer, 'email', '');
+        if ($booking->source === 'website' && filter_var($mailbox, FILTER_VALIDATE_EMAIL)
+            && strcasecmp($mailbox, (string) $customerEmail) !== 0) {
+            $this->bcc($mailbox);
+        }
+    }
 
     public function envelope(): Envelope
     {

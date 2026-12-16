@@ -174,7 +174,8 @@ final class FrontendHotelSearchTest extends TestCase
         $this->assertSame('Atam', $ownerCustomer->last_name);
         $this->assertSame('jacob.hotel.owner@example.com', $ownerCustomer->email);
 
-        Mail::assertSent(BookingConfirmation::class, fn (BookingConfirmation $mail): bool => $mail->hasTo('ada.hotel.contact@example.com'));
+        Mail::assertSent(BookingConfirmation::class, fn (BookingConfirmation $mail): bool =>
+            $mail->hasTo('ada.hotel.contact@example.com') && $mail->hasBcc('bookings@achusystems.com'));
         Mail::assertSent(PaymentReceipt::class, fn (PaymentReceipt $mail): bool => $mail->hasTo('jacob.hotel.owner@example.com'));
     }
 
