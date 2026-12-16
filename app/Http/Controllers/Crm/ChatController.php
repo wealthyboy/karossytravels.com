@@ -47,6 +47,29 @@ final class ChatController extends Controller
         return $rooms->latest('updated_at')->paginate(30);
     }
 
+    public function visitorInbox(Request $request, ChatAccess $access)
+    {
+        $user = $request->user();
+        abort_unless($access->staff($user), 403);
+
+        $rooms = CrmChatRoom::where('kind', 'customer')->where('status', 'open')
+            ->whereNotNull('guest_phone')->where('assigned_user_id', $user->id)
+            ->leftJoin('crm_chat_members as membership', function ($join) use ($user) {
+                $join->on('membership.room_id', '=', 'crm_chat_rooms.id')->where('membership.user_id', $user->id);
+            })
+            ->select('crm_chat_rooms.id', 'crm_chat_rooms.name', 'membership.visitor_messages_read')
+            ->withCount(['messages', 'messages as visitor_messages' => fn ($messages) => $messages->whereNull('sender_user_id')])
+            ->latest('crm_chat_rooms.updated_at')->get()->map(fn (CrmChatRoom $room) => [
+                'id' => $room->id,
+                'name' => $room->name,
+                'messages' => $room->messages_count,
+                'visitor_messages' => $room->visitor_messages,
+                'unread' => max(0, $room->visitor_messages - (int) $room->visitor_messages_read),
+            ]);
+
+        return response()->json(['rooms' => $rooms], 200, ['Cache-Control' => 'no-store']);
+    }
+
     public function store(Request $request, ChatAccess $access, ChatRouter $router)
     {
         $user = $request->user();
@@ -84,13 +107,15 @@ final class ChatController extends Controller
     public function messages(Request $request, CrmChatRoom $room, ChatAccess $access)
     {
         abort_unless($access->canRead($request->user(), $room), 403);
-        $filters = $request->validate(['after' => ['nullable', 'date'], 'parent_id' => ['nullable', 'uuid'], 'q' => ['nullable', 'string', 'max:200']]);
+        $filters = $request->validate(['after' => ['nullable', 'date'], 'parent_id' => ['nullable', 'uuid'], 'q' => ['nullable', 'string', 'max:200'], 'latest' => ['sometimes', 'boolean']]);
+        $direction = ($filters['latest'] ?? false) ? 'desc' : 'asc';
 
         return $room->messages()->with(['sender:id,name', 'files'])
             ->when($filters['after'] ?? null, fn ($q, $after) => $q->where('created_at', '>=', $after))
             ->when($filters['parent_id'] ?? null, fn ($q, $parent) => $q->where('parent_id', $parent))
             ->when($filters['q'] ?? null, fn ($q, $text) => $q->where('body', 'like', '%'.$text.'%'))
-            ->orderBy('created_at')->orderBy('id')->paginate(50);
+            ->orderBy('created_at', $direction)->orderBy('id', $direction)->paginate(50)
+            ->withQueryString();
     }
 
     public function send(Request $request, CrmChatRoom $room, ChatAccess $access)
@@ -103,8 +128,9 @@ final class ChatController extends Controller
         }
         $paths = [];
         try {
-            $message = DB::transaction(function () use ($request, $room, $data, &$paths) {
+            $message = DB::transaction(function () use ($request, $room, $access, $data, &$paths) {
                 $locked = CrmChatRoom::whereKey($room->id)->lockForUpdate()->firstOrFail();
+                abort_unless($access->canRead($request->user(), $locked), 403);
                 abort_if($locked->status === 'closed', 409, 'This conversation is closed.');
                 $existing = $room->messages()->where('sender_user_id', $request->user()->id)->where('client_id', $data['client_id'])->first();
                 if ($existing) {
@@ -130,8 +156,21 @@ final class ChatController extends Controller
 
     public function read(Request $request, CrmChatRoom $room, ChatAccess $access)
     {
-        abort_unless($access->canRead($request->user(), $room), 403);
-        $room->members()->syncWithoutDetaching([$request->user()->id => ['last_read_at' => now()]]);
+        $user = $request->user();
+        abort_unless($access->canRead($user, $room), 403);
+        $data = $request->validate(['visitor_messages' => ['sometimes', 'integer', 'min:0']]);
+
+        DB::transaction(function () use ($room, $data, $user, $access) {
+            $locked = CrmChatRoom::whereKey($room->id)->lockForUpdate()->firstOrFail();
+            abort_unless($access->canRead($user, $locked), 403);
+            $locked->members()->syncWithoutDetaching([$user->id => ['last_read_at' => now()]]);
+
+            if (isset($data['visitor_messages']) && $locked->assigned_user_id === $user->id && $locked->getRawOriginal('guest_phone') !== null) {
+                $read = min($data['visitor_messages'], $locked->messages()->whereNull('sender_user_id')->count());
+                $locked->members()->wherePivot('visitor_messages_read', '<', $read)
+                    ->updateExistingPivot($user->id, ['visitor_messages_read' => $read]);
+            }
+        }, 3);
 
         return response()->noContent();
     }
@@ -150,10 +189,16 @@ final class ChatController extends Controller
     {
         abort_unless($access->staff($request->user()) && $access->canRead($request->user(), $room) && ($room->created_by === $request->user()->id || $room->assigned_user_id === $request->user()->id || $request->user()->hasPermission('team.manage')), 403);
         $data = $request->validate(['status' => ['required', Rule::in(['open', 'closed'])]]);
-        if ($room->kind === 'customer' && $room->status === 'closed' && $data['status'] === 'open') {
-            $data['assigned_user_id'] = null;
-        }
-        $room->update($data);
+        $room = DB::transaction(function () use ($room, $data, $request, $access) {
+            $locked = CrmChatRoom::whereKey($room->id)->lockForUpdate()->firstOrFail();
+            abort_unless($access->canRead($request->user(), $locked), 403);
+            if ($locked->kind === 'customer' && $locked->status === 'closed' && $data['status'] === 'open') {
+                $data['assigned_user_id'] = null;
+            }
+            $locked->update($data);
+
+            return $locked;
+        }, 3);
         if ($room->kind === 'customer') {
             $room = $router->assign($room);
         }

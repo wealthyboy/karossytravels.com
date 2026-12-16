@@ -8,6 +8,7 @@
     <link rel="icon" type="image/png" href="{{ asset('favicon.png') }}">
     @vite(['resources/css/app.css', 'resources/css/crm.css', 'resources/css/crm-calls.css', 'resources/css/crm-customer.css', 'resources/css/crm-operations.css', 'resources/css/crm-travel.css', 'resources/css/crm-flight-quote.css', 'resources/js/app.js'])
     <link rel="stylesheet" href="{{ asset('css/crm-actions.css').'?v='.filemtime(public_path('css/crm-actions.css')) }}">
+    <link rel="stylesheet" href="{{ asset('css/crm-visitor-chat.css').'?v='.filemtime(public_path('css/crm-visitor-chat.css')) }}">
 </head>
 <body class="crm-body">
 @php
@@ -123,6 +124,9 @@
 </script>
 @stack('scripts')
 @include('crm.partials-persistent-phone')
+@if(auth()->user()->status === 'active' && ($isOwner || $permissions->has('dashboard.view')))
+    @include('crm.chat.visitor-widget')
+@endif
 <script>
 (() => {
     if (window.karossyWorkspaceFrame) return;

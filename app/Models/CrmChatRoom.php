@@ -20,7 +20,8 @@ final class CrmChatRoom extends Model
 
     public function members()
     {
-        return $this->belongsToMany(User::class, 'crm_chat_members', 'room_id', 'user_id')->withPivot('last_read_at');
+        return $this->belongsToMany(User::class, 'crm_chat_members', 'room_id', 'user_id')
+            ->withPivot('last_read_at', 'visitor_messages_read');
     }
 
     public function messages()

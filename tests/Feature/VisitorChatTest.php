@@ -110,10 +110,50 @@ final class VisitorChatTest extends TestCase
         $this->assertSame($second->id, CrmChatRoom::findOrFail($room['id'])->assigned_user_id);
     }
 
-    private function availableAgent(): User
+    public function test_visitor_inbox_only_notifies_the_assigned_staff_and_tracks_new_messages(): void
+    {
+        $agent = $this->availableAgent();
+        $owner = $this->availableAgent('super-admin');
+        $room = $this->postJson(route('visitor-chat.start'), $this->intake())->assertCreated()->json('room');
+        $inbox = route('crm.functions.chat.visitor-inbox');
+        $record = CrmChatRoom::findOrFail($room['id']);
+        $read = route('crm.functions.chat.read', $record);
+
+        $this->actingAs($owner)->getJson($inbox)->assertOk()->assertJsonCount(0, 'rooms');
+        $this->actingAs($agent)->getJson($inbox)->assertOk()
+            ->assertJsonPath('rooms.0.id', $record->id)->assertJsonPath('rooms.0.unread', 1);
+
+        $this->postJson($room['send_url'], ['body' => 'Another question', 'client_id' => (string) Str::uuid()])->assertCreated();
+        $this->postJson($read, ['visitor_messages' => 1])->assertNoContent();
+        $this->getJson($inbox)->assertOk()->assertJsonPath('rooms.0.unread', 1);
+
+        $this->getJson(route('crm.functions.chat.messages', [$record, 'latest' => 1]))
+            ->assertOk()->assertJsonPath('data.0.body', 'Another question');
+        $this->postJson($read, ['visitor_messages' => 2])->assertNoContent();
+        $this->postJson($read, ['visitor_messages' => 1])->assertNoContent();
+        $this->getJson($inbox)->assertOk()->assertJsonPath('rooms.0.unread', 0);
+
+        $this->patchJson(route('crm.functions.chat.update', $record), ['status' => 'closed'])->assertOk();
+        $this->getJson($inbox)->assertOk()->assertJsonCount(0, 'rooms');
+    }
+
+    public function test_active_crm_heartbeat_routes_a_waiting_visitor_to_an_available_owner(): void
+    {
+        $room = $this->postJson(route('visitor-chat.start'), $this->intake())
+            ->assertCreated()->assertJsonPath('room.status', 'waiting')->json('room');
+        $owner = $this->availableAgent('super-admin');
+        $owner->staffSessions()->update(['ended_at' => now()]);
+
+        $this->actingAs($owner)->postJson(route('crm.presence'), ['active' => true])
+            ->assertNoContent()->assertHeader('X-CRM-Open-Chats', '1');
+        $this->getJson(route('crm.functions.chat.visitor-inbox'))->assertOk()
+            ->assertJsonPath('rooms.0.id', $room['id'])->assertJsonPath('rooms.0.unread', 1);
+    }
+
+    private function availableAgent(string $roleName = 'customer-agent'): User
     {
         $agent = User::factory()->create(['account_type' => 'admin', 'status' => 'active']);
-        $role = Role::firstOrCreate(['name' => 'customer-agent'], ['label' => 'Customer agent']);
+        $role = Role::firstOrCreate(['name' => $roleName], ['label' => $roleName]);
         $permission = Permission::firstOrCreate(['name' => 'dashboard.view'], ['label' => 'View dashboard']);
         $role->permissions()->syncWithoutDetaching([$permission->id]);
         $agent->roles()->attach($role);

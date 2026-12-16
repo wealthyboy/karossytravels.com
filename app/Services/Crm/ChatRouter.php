@@ -19,7 +19,8 @@ final class ChatRouter
     {
         DB::transaction(function (): void {
             $agents = app(AvailableStaff::class)->messagingQuery()
-                ->orderBy('id')->lockForUpdate()->pluck('id');
+                ->select('id')->withExists(['roles as owner' => fn ($roles) => $roles->where('name', 'super-admin')])
+                ->orderBy('id')->lockForUpdate()->get()->sortBy('owner')->pluck('id');
             $open = CrmChatRoom::query()->where('kind', 'customer')->where('status', 'open');
             (clone $open)->whereNotNull('guest_phone')->whereNotNull('assigned_user_id')
                 ->whereDoesntHave('assignee.staffSessions', fn ($sessions) => $sessions

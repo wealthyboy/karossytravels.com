@@ -174,6 +174,7 @@ $registerCrmRoutes = function (bool $includeDashboard = true): void {
         $chat = \App\Http\Controllers\Crm\ChatController::class;
         Route::middleware('permission:dashboard.view')->group(function () use ($chat) {
             Route::get('/chat/presence', [$chat, 'presence'])->name('chat.presence');
+            Route::get('/chat/visitor-inbox', [$chat, 'visitorInbox'])->name('chat.visitor-inbox');
             Route::get('/chat/rooms', [$chat, 'index'])->name('chat.index');
             Route::post('/chat/rooms', [$chat, 'store'])->middleware('throttle:30,1')->name('chat.store');
             Route::get('/chat/rooms/{room}', [$chat, 'show'])->name('chat.show');

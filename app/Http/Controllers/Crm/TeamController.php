@@ -2,6 +2,7 @@
 namespace App\Http\Controllers\Crm;
 use App\Http\Controllers\Controller;
 use App\Models\{User, StaffSession, CrmActivity, CrmChatRoom};
+use App\Services\Crm\ChatRouter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 final class TeamController extends Controller {
@@ -27,6 +28,9 @@ final class TeamController extends Controller {
             if ($data['active']) $session->last_active_at=now();
             $session->save();
         });
+        if ($data['active'] && CrmChatRoom::where('kind', 'customer')->where('status', 'open')->whereNull('assigned_user_id')->exists()) {
+            app(ChatRouter::class)->routeWaiting();
+        }
         $openChats = CrmChatRoom::where('assigned_user_id', $request->user()->id)
             ->where('kind', 'customer')->where('status', 'open')->count();
 
