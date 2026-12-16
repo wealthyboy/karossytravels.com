@@ -13,12 +13,12 @@ final class VisaController extends Controller
     {
         $visas = Visa::orderBy('passport_country')->orderBy('country')->paginate(25);
 
-        return view('admin.visas.index', compact('visas'));
+        return view('crm.visas.index', compact('visas'));
     }
 
     public function create()
     {
-        return view('admin.visas.create', ['visaTypes' => $this->visaTypes()]);
+        return view('crm.visas.create', ['visaTypes' => $this->visaTypes()]);
     }
 
     public function store(Request $request)
@@ -28,12 +28,12 @@ final class VisaController extends Controller
 
         Visa::create($data);
 
-        return redirect()->route('admin.visas.index')->with('success', 'Visa service created.');
+        return redirect()->route('crm.visas.index')->with('success', 'Visa service created.');
     }
 
     public function edit(Visa $visa)
     {
-        return view('admin.visas.edit', ['visa' => $visa, 'visaTypes' => $this->visaTypes()]);
+        return view('crm.visas.edit', ['visa' => $visa, 'visaTypes' => $this->visaTypes()]);
     }
 
     public function update(Request $request, Visa $visa)
@@ -43,7 +43,7 @@ final class VisaController extends Controller
 
         $visa->update($data);
 
-        return redirect()->route('admin.visas.index')->with('success', 'Visa service updated.');
+        return redirect()->route('crm.visas.index')->with('success', 'Visa service updated.');
     }
 
     public function destroy(Visa $visa)

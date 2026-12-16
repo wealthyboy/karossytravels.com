@@ -26,7 +26,7 @@ final class EnquiryTeamNotification extends Mailable
         return new Content(view: 'mail.enquiry-team', text: 'mail.enquiry-team-text', with: [
             'label' => EnquiryForms::LABELS[$this->enquiry->type],
             'reference' => $this->enquiry->reference ?? $this->enquiry->id,
-            'reviewUrl' => route($this->enquiry instanceof ServiceEnquiry ? 'admin.service-enquiries.show' : 'admin.partner-enquiries.show', $this->enquiry),
+            'reviewUrl' => route($this->enquiry instanceof ServiceEnquiry ? 'crm.service-enquiries.show' : 'crm.partner-enquiries.show', $this->enquiry),
             'settings' => GeneralSetting::current(),
         ]);
     }

@@ -20,7 +20,7 @@
     ];
     $statusLabels = ['pending' => 'Pending', 'confirmed' => 'Confirmed', 'failed' => 'Failed', 'cancelled' => 'Cancelled', 'refunded' => 'Refunded'];
     $sourceLabels = ['website' => 'Website', 'mobile_app' => 'Mobile app', 'b2b_portal' => 'B2B portal', 'admin' => 'Administrator'];
-    $newBookingRoute = $product === 'hotel' ? 'admin.hotels.search' : ($product === 'visa' ? 'admin.visas.index' : 'admin.flights.search');
+    $newBookingRoute = $product === 'hotel' ? 'crm.travel.hotels.index' : ($product === 'visa' ? 'crm.visas.index' : 'crm.travel.flights.index');
     $newBookingLabel = $product === 'hotel' ? 'New hotel search' : ($product === 'visa' ? 'Visa services' : 'New flight booking');
 @endphp
 

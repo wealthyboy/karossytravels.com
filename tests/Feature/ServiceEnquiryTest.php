@@ -105,17 +105,17 @@ final class ServiceEnquiryTest extends TestCase
     {
         $this->postJson(route('visas.enquiry.store'), $this->visaData())->assertCreated();
         $enquiry = ServiceEnquiry::firstOrFail();
-        $this->get(route('admin.service-enquiries.show', $enquiry))->assertNotFound();
+        $this->get(route('crm.service-enquiries.show', $enquiry))->assertRedirect(route('login'));
         $user = User::factory()->create(['account_type' => 'admin', 'status' => 'active']);
-        $this->actingAs($user)->get(route('admin.service-enquiries.show', $enquiry))->assertForbidden();
+        $this->actingAs($user)->get(route('crm.service-enquiries.show', $enquiry))->assertForbidden();
         $role = Role::create(['name' => 'enquiry-reviewer', 'label' => 'Enquiry reviewer']);
         foreach (['services.view', 'services.manage'] as $name) {
             $role->permissions()->attach(Permission::firstOrCreate(['name' => $name], ['label' => $name]));
         }
         $user->roles()->attach($role);
-        $this->get(route('admin.service-enquiries.index', ['type' => 'visa_enquiry']))->assertOk()->assertSee($enquiry->reference);
-        $this->get(route('admin.service-enquiries.show', $enquiry))->assertOk()->assertSee('Student Visa')->assertSee('Months');
-        $this->put(route('admin.service-enquiries.update', $enquiry), ['status' => 'contacted'])->assertRedirect();
+        $this->get(route('crm.service-enquiries.index', ['type' => 'visa_enquiry']))->assertOk()->assertSee($enquiry->reference);
+        $this->get(route('crm.service-enquiries.show', $enquiry))->assertOk()->assertSee('Student Visa')->assertSee('Months');
+        $this->put(route('crm.service-enquiries.update', $enquiry), ['status' => 'contacted'])->assertRedirect();
         $this->assertSame('contacted', $enquiry->fresh()->status);
     }
 

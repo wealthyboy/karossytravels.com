@@ -31,7 +31,7 @@ final class FlightOrderController extends Controller
                 $addon->setAttribute('display_price_minor', $rates->convertMinor($addon->price_cents, $addon->currency, $offer->currency)['amount_minor']);
             });
 
-        return view('admin.flights.book', compact('offer', 'customers', 'types', 'addons'));
+        return view('crm.flights.book', compact('offer', 'customers', 'types', 'addons'));
     }
 
     public function store(CreateFlightOrderRequest $request, TravelOffer $offer, AirOrderService $service): RedirectResponse|JsonResponse
@@ -58,7 +58,7 @@ final class FlightOrderController extends Controller
             return back()->withInput()->with('error', 'The airline booking could not be completed. Check the API logs and try again.');
         }
 
-        $redirectUrl = route('admin.flights.orders.show', $order);
+        $redirectUrl = route('crm.flights.orders.show', $order);
 
         if ($request->expectsJson()) {
             return response()->json([
@@ -71,8 +71,10 @@ final class FlightOrderController extends Controller
         return redirect($redirectUrl)->with('success', 'The flight booking was confirmed.');
     }
 
-    public function show(Order $order): View
+    public function show(Request $request, Order $order): View
     {
-        return view('admin.flights.order', ['order' => $order->load('bookings')]);
+        abort_if($request->user()->isB2b() && $order->user_id !== $request->user()->id, 404);
+
+        return view('crm.flights.order', ['order' => $order->load('bookings')]);
     }
 }

@@ -20,17 +20,12 @@
             </a>
             @php
                 $routeName = request()->route()?->getName() ?? '';
-                $addon = request()->route('addon');
-                $travelLog = request()->route('travelLog');
-                $contextProduct = request()->input('type') ?: data_get($addon, 'type');
-                $logProduct = request()->route('product') ?: data_get($travelLog, 'product');
                 $activeSection = match (true) {
                     $routeName === 'admin.dashboard' => 'dashboard',
-                    str_starts_with($routeName, 'admin.flights.'), str_starts_with($routeName, 'admin.fair-rules.') => 'flights',
-                    str_starts_with($routeName, 'admin.hotels.') => 'hotels',
-                    str_starts_with($routeName, 'admin.addons.') => $contextProduct === 'hotel' ? 'hotels' : 'flights',
-                    str_starts_with($routeName, 'admin.travel-logs.') => $logProduct === 'hotel' ? 'hotels' : ($logProduct === 'flight' ? 'flights' : 'providers'),
-                    str_starts_with($routeName, 'admin.visas.') => 'visas',
+                    str_starts_with($routeName, 'crm.hotels.') => 'hotels',
+                    str_starts_with($routeName, 'crm.addons.') => $contextProduct === 'hotel' ? 'hotels' : 'flights',
+                    str_starts_with($routeName, 'crm.travel-logs.') => $logProduct === 'hotel' ? 'hotels' : ($logProduct === 'flight' ? 'flights' : 'providers'),
+                    str_starts_with($routeName, 'crm.visas.') => 'visas',
                     str_starts_with($routeName, 'admin.bookings.') => 'bookings',
                     str_starts_with($routeName, 'admin.customers.') => 'customers',
                     str_starts_with($routeName, 'admin.analytics.') => 'analytics',
@@ -90,29 +85,7 @@
         </aside>
         <main class="col-12 col-lg-10 p-3 p-md-4 px-xl-4 py-xl-5">
             <div class="admin-topbar d-flex align-items-center justify-content-end gap-2 mb-4">
-                @php
-                    $displayCurrency = app(\App\Travel\Pricing\DisplayCurrencyResolver::class)->resolve(request());
-                    $displayCurrencyMeta = \App\Support\CurrencyMetadata::for($displayCurrency);
-                    $supportedCurrencies = config('travel.currency.supported', ['NGN', 'USD']);
-                @endphp
-                <div class="dropdown">
-                    <button class="admin-currency-control" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Switch display currency">
-                        <span>{{ $displayCurrencyMeta['flag'] }}</span><strong>{{ $displayCurrency }}</strong><i class="bi bi-chevron-down"></i>
-                    </button>
-                    <div class="dropdown-menu dropdown-menu-end currency-switcher-menu p-2">
-                        <div class="currency-switcher-heading"><strong>Display currency</strong><small>Used for searches and customer prices</small></div>
-                        @foreach($supportedCurrencies as $currencyCode)
-                            @php($currencyMeta = \App\Support\CurrencyMetadata::for($currencyCode))
-                            <form method="POST" action="{{ route('currency.update') }}">
-                                @csrf
-                                <input type="hidden" name="currency" value="{{ $currencyCode }}">
-                                <button class="dropdown-item currency-switcher-option {{ $displayCurrency === $currencyCode ? 'active' : '' }}" type="submit">
-                                    <span>{{ $currencyMeta['flag'] }}</span><span><strong>{{ $currencyCode }}</strong><small>{{ $currencyMeta['country'] }}</small></span>@if($displayCurrency === $currencyCode)<i class="bi bi-check2"></i>@endif
-                                </button>
-                            </form>
-                        @endforeach
-                    </div>
-                </div>
+                @include('layouts.partials.display-currency')
                 <a class="admin-topbar-link" href="{{ route('home') }}">
                     <i class="bi bi-box-arrow-up-right"></i><span>Go to website</span>
                 </a>

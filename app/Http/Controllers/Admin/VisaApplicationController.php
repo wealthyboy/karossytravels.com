@@ -16,12 +16,12 @@ final class VisaApplicationController extends Controller
     {
         $applications = VisaApplication::with('visa')->when($request->string('status')->toString(), fn ($q, $v) => $q->where('status', $v))->latest()->paginate(25)->withQueryString();
 
-        return view('admin.visa-applications.index', compact('applications'));
+        return view('crm.visa-applications.index', compact('applications'));
     }
 
     public function show(VisaApplication $visaApplication): View
     {
-        return view('admin.visa-applications.show', ['application' => $visaApplication->load('visa', 'user')]);
+        return view('crm.visa-applications.show', ['application' => $visaApplication->load('visa', 'user')]);
     }
 
     public function update(Request $request, VisaApplication $visaApplication, AuditLogger $audit): RedirectResponse

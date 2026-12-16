@@ -23,12 +23,12 @@ final class ServiceEnquiryController extends Controller
             ->when($filters['q'] ?? null, fn ($q, $term) => $q->where(fn ($inner) => $inner->where('name', 'like', '%'.$term.'%')->orWhere('email', 'like', '%'.$term.'%')->orWhere('reference', 'like', '%'.$term.'%')))
             ->latest()->paginate(25)->withQueryString();
 
-        return view('admin.service-enquiries.index', compact('enquiries'));
+        return view('crm.service-enquiries.index', compact('enquiries'));
     }
 
     public function show(ServiceEnquiry $serviceEnquiry): View
     {
-        return view('admin.service-enquiries.show', ['enquiry' => $serviceEnquiry]);
+        return view('crm.service-enquiries.show', ['enquiry' => $serviceEnquiry]);
     }
 
     public function update(Request $request, ServiceEnquiry $serviceEnquiry, AuditLogger $audit): RedirectResponse

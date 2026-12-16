@@ -22,7 +22,7 @@
     </div>
     <div class="row g-4">
         <div class="col-lg-7"><div class="card content-card h-100"><div class="card-body p-4"><h2 class="h5">Connection activity</h2><p class="text-secondary">Safe operational totals from the last 24 hours. Credentials and access tokens are never displayed.</p><div class="row g-3 mt-1"><div class="col-sm-6"><div class="border rounded-4 p-4"><small class="text-secondary d-block mb-1">Successful calls</small><strong class="h3 text-success">{{ number_format($providerStatus['successful_calls']) }}</strong></div></div><div class="col-sm-6"><div class="border rounded-4 p-4"><small class="text-secondary d-block mb-1">Failed calls</small><strong class="h3 {{ $providerStatus['failed_calls'] ? 'text-danger' : 'text-success' }}">{{ number_format($providerStatus['failed_calls']) }}</strong></div></div></div></div></div></div>
-        <div class="col-lg-5"><div class="card content-card h-100"><div class="card-body p-4 d-flex flex-column"><h2 class="h5">Operational tools</h2><p class="text-secondary">Review search, revalidation and booking requests without exposing supplier details to customers.</p><div class="d-grid gap-2 mt-auto"><a class="btn btn-karossy" href="{{ route('admin.travel-logs.index', ['product' => 'all']) }}"><i class="bi bi-journal-text"></i> Open API logs</a><a class="btn btn-outline-secondary" href="{{ route('admin.flights.search') }}"><i class="bi bi-airplane"></i> Test flight search</a><a class="btn btn-outline-secondary" href="{{ route('admin.hotels.search') }}"><i class="bi bi-building"></i> Test hotel search</a></div></div></div></div>
+        <div class="col-lg-5"><div class="card content-card h-100"><div class="card-body p-4 d-flex flex-column"><h2 class="h5">Operational tools</h2><p class="text-secondary">Review search, revalidation and booking requests without exposing supplier details to customers.</p><div class="d-grid gap-2 mt-auto"><a class="btn btn-karossy" href="{{ route('crm.travel-logs.index', ['product' => 'all']) }}"><i class="bi bi-journal-text"></i> Open API logs</a><a class="btn btn-outline-secondary" href="{{ route('crm.travel.flights.index') }}"><i class="bi bi-airplane"></i> Test flight search</a><a class="btn btn-outline-secondary" href="{{ route('crm.travel.hotels.index') }}"><i class="bi bi-building"></i> Test hotel search</a></div></div></div></div>
     </div>
 @elseif(isset($services))
     <div class="card content-card">
@@ -98,15 +98,15 @@
                         @foreach($bookings as $booking)
                             <tr>
                                 <td class="table-check ps-4"><input class="form-check-input row-checkbox" type="checkbox" aria-label="Select booking {{ $booking->id }}"></td>
-                                <td class="ps-4"><a href="{{ route('admin.flights.orders.show', $booking->order) }}"><strong>{{ data_get($booking->order, 'reference') }}</strong></a></td>
+                                <td class="ps-4"><a href="{{ route('crm.flights.orders.show', $booking->order) }}"><strong>{{ data_get($booking->order, 'reference') }}</strong></a></td>
                                 <td>{{ $booking->provider_locator }}</td><td><span class="badge text-bg-light border">{{ str($booking->source ?: 'unknown')->replace('_',' ')->headline() }}</span></td>
                                 <td>{{ data_get($booking->order, 'customer.name') }}</td>
                                 <td>{{ ucfirst($booking->status) }}</td>
                                 <td>{{ $booking->created_at->format('d M Y H:i') }}</td>
                                 <td class="text-end pe-4">
                                     @include('admin.partials.actions', [
-                                        'showUrl' => route('admin.flights.orders.show', $booking->order),
-                                        'modifyUrl' => route('admin.flights.orders.show', $booking->order) . '#modify',
+                                        'showUrl' => route('crm.flights.orders.show', $booking->order),
+                                        'modifyUrl' => route('crm.flights.orders.show', $booking->order) . '#modify',
                                         'cancelUrl' => route('admin.bookings.cancel', $booking),
                                         'deleteUrl' => '#',
                                         'canManage' => $canManage,

@@ -20,12 +20,12 @@ final class PartnerEnquiryController extends Controller
             ->when($request->filled('q'), fn ($query) => $query->where(fn ($inner) => $inner->where('name', 'like', '%'.$request->string('q').'%')->orWhere('email', 'like', '%'.$request->string('q').'%')->orWhere('city', 'like', '%'.$request->string('q').'%')))
             ->latest()->paginate(25)->withQueryString();
 
-        return view('admin.partner-enquiries.index', compact('enquiries'));
+        return view('crm.partner-enquiries.index', compact('enquiries'));
     }
 
     public function show(PartnerEnquiry $partnerEnquiry): View
     {
-        return view('admin.partner-enquiries.show', ['enquiry' => $partnerEnquiry]);
+        return view('crm.partner-enquiries.show', ['enquiry' => $partnerEnquiry]);
     }
 
     public function update(Request $request, PartnerEnquiry $partnerEnquiry, AuditLogger $audit): RedirectResponse

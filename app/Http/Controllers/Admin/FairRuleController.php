@@ -29,12 +29,12 @@ final class FairRuleController extends Controller
             ->paginate(20)
             ->withQueryString();
 
-        return view('admin.fair_rules.index', compact('rules'));
+        return view('crm.fair_rules.index', compact('rules'));
     }
 
     public function create(): View
     {
-        return view('admin.fair_rules.create');
+        return view('crm.fair_rules.create');
     }
 
     public function store(Request $request, AuditLogger $audit): RedirectResponse
@@ -43,12 +43,12 @@ final class FairRuleController extends Controller
         $rule = FairRule::create($data);
         $audit->record('fare_rule.created', "Created fare rule {$rule->title}.", $rule, after: $rule->toArray());
 
-        return redirect()->route('admin.fair-rules.edit', $rule)->with('success', 'Fare rule created successfully.');
+        return redirect()->route('crm.fair-rules.edit', $rule)->with('success', 'Fare rule created successfully.');
     }
 
     public function edit(FairRule $fair_rule): View
     {
-        return view('admin.fair_rules.edit', ['rule' => $fair_rule]);
+        return view('crm.fair_rules.edit', ['rule' => $fair_rule]);
     }
 
     public function update(Request $request, FairRule $fair_rule, AuditLogger $audit): RedirectResponse
@@ -58,7 +58,7 @@ final class FairRuleController extends Controller
         $fair_rule->update($data);
         $audit->record('fare_rule.updated', "Updated fare rule {$fair_rule->title}.", $fair_rule, $before, $fair_rule->fresh()->toArray());
 
-        return redirect()->route('admin.fair-rules.edit', $fair_rule)->with('success', 'Fare rule updated successfully.');
+        return redirect()->route('crm.fair-rules.edit', $fair_rule)->with('success', 'Fare rule updated successfully.');
     }
 
     public function destroy(FairRule $fair_rule, AuditLogger $audit): RedirectResponse
@@ -66,7 +66,7 @@ final class FairRuleController extends Controller
         $audit->record('fare_rule.deleted', "Deleted fare rule {$fair_rule->title}.", $fair_rule, $fair_rule->toArray());
         $fair_rule->delete();
 
-        return redirect()->route('admin.fair-rules.index')->with('success', 'Fare rule deleted successfully.');
+        return redirect()->route('crm.fair-rules.index')->with('success', 'Fare rule deleted successfully.');
     }
 
     /** @return array<string, mixed> */

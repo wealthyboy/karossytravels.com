@@ -64,6 +64,45 @@ final class CrmWorkspaceTest extends TestCase
         $this->assertDatabaseHas('crm_activities', ['customer_id' => $customer->id, 'subject' => 'Welcome call']);
     }
 
+    public function test_travel_sections_open_in_crm_and_old_admin_links_redirect(): void
+    {
+        $user = User::factory()->create(['account_type' => 'admin']);
+        $role = Role::create(['name' => 'travel-operator', 'label' => 'Travel Operator']);
+        foreach (['dashboard.view', 'bookings.view', 'bookings.manage', 'offers.view', 'offers.manage', 'services.view', 'services.manage', 'integrations.view'] as $name) {
+            $role->permissions()->attach(Permission::create(['name' => $name, 'label' => $name]));
+        }
+        $user->roles()->attach($role);
+        $this->actingAs($user);
+
+        $this->get(route('admin.dashboard'))->assertOk()
+            ->assertSee('B2B Offers')->assertSee('B2C Offers')
+            ->assertDontSee('id="nav-flights"', false)->assertDontSee('id="nav-hotels"', false)
+            ->assertDontSee('id="nav-visas"', false)->assertDontSee('id="nav-car-hire"', false);
+
+        foreach ([
+            'crm.flight-offers.index', 'crm.fair-rules.index', 'crm.addons.index',
+            'crm.visas.index', 'crm.visa-applications.index', 'crm.partner-enquiries.index',
+        ] as $route) {
+            $this->get(route($route))->assertOk()->assertSee('class="crm-body"', false);
+        }
+        foreach (['flight', 'hotel', 'visa', 'car'] as $product) {
+            $this->get(route('crm.travel-logs.index', $product))->assertOk()
+                ->assertSee(ucfirst($product).' Operational Logs');
+        }
+        $this->get('/admin/service-enquiries?type=car_hire')
+            ->assertRedirect(route('crm.service-enquiries.index', ['type' => 'car_hire']));
+        $this->get(route('crm.service-enquiries.index', ['type' => 'car_hire']))->assertOk()
+            ->assertSee('aria-controls="crm-nav-car-hire" aria-expanded="true"', false)
+            ->assertSee('aria-controls="crm-nav-visas" aria-expanded="false"', false);
+        $this->get('/admin/addons?type=hotel')
+            ->assertRedirect(route('crm.addons.index', ['type' => 'hotel']));
+        $this->post('/admin/flight-offers')->assertStatus(405);
+
+        $role->permissions()->detach(Permission::where('name', 'offers.manage')->firstOrFail());
+        $this->get(route('crm.travel.flights.index'))->assertOk()->assertDontSee('Homepage Offers');
+        $this->get(route('crm.flight-offers.index'))->assertForbidden();
+    }
+
     public function test_new_booking_is_automatically_owned_by_an_eligible_customer_agent(): void
     {
         $agent = User::factory()->create(['account_type' => 'admin', 'status' => 'active']);

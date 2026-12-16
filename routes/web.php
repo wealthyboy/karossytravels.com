@@ -1,6 +1,5 @@
 <?php
 
-use App\Http\Controllers\Admin\AddonController;
 use App\Http\Controllers\Admin\AnalyticsEventController;
 use App\Http\Controllers\Admin\BookingController;
 use App\Http\Controllers\Admin\BookingHoldSettingController;
@@ -9,26 +8,13 @@ use App\Http\Controllers\Admin\CurrencySettingController;
 use App\Http\Controllers\Admin\GeneralSettingController;
 use App\Http\Controllers\Admin\CustomerController;
 use App\Http\Controllers\Admin\DashboardController;
-use App\Http\Controllers\Admin\FairRuleController;
-use App\Http\Controllers\Admin\FlightOrderController;
-use App\Http\Controllers\Admin\FlightOfferController;
-use App\Http\Controllers\Admin\FlightRevalidationController;
-use App\Http\Controllers\Admin\FlightSearchController;
-use App\Http\Controllers\Admin\FlightSearchPageController;
 use App\Http\Controllers\Admin\HolidayPackageController as AdminHolidayPackageController;
-use App\Http\Controllers\Admin\HotelOrderController;
 use App\Http\Controllers\Admin\HotelBookingSettingController;
-use App\Http\Controllers\Admin\HotelSearchPageController;
-use App\Http\Controllers\Admin\PartnerEnquiryController;
 use App\Http\Controllers\Admin\PermissionController;
 use App\Http\Controllers\Admin\PricingSettingController;
 use App\Http\Controllers\Admin\RoleController;
 use App\Http\Controllers\Admin\SectionController;
-use App\Http\Controllers\Admin\ServiceEnquiryController as AdminServiceEnquiryController;
-use App\Http\Controllers\Admin\TravelLogController;
 use App\Http\Controllers\Admin\UserController;
-use App\Http\Controllers\Admin\VisaApplicationController;
-use App\Http\Controllers\Admin\VisaController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
@@ -170,6 +156,7 @@ $registerCrmRoutes = function (bool $includeDashboard = true): void {
     Route::post('/travel/flights/offers/{offer}/invoice', [CrmFlightQuoteController::class, 'store'])->middleware(['permission:bookings.manage', 'throttle:10,1'])->name('travel.flights.quote.store');
     Route::get('/travel/hotels', [CrmTravelDeskController::class, 'hotels'])->middleware('permission:bookings.view')->name('travel.hotels.index');
     Route::get('/travel/hotels/results', [CrmTravelDeskController::class, 'searchHotels'])->middleware(['permission:bookings.view', 'throttle:30,1'])->name('travel.hotels.results');
+    Route::prefix('travel')->group(__DIR__.'/crm-travel.php');
     Route::get('/customers', [CrmCustomerController::class, 'index'])->middleware('permission:customers.view')->name('customers.index');
     Route::get('/customers/create', [CrmCustomerController::class, 'create'])->middleware('permission:customers.manage')->name('customers.create');
     Route::post('/customers', [CrmCustomerController::class, 'store'])->middleware('permission:customers.manage')->name('customers.store');
@@ -201,20 +188,11 @@ Route::post('/currency', function (Request $request) {
     return back();
 })->name('currency.update');
 
+Route::prefix('admin')->middleware('admin.hidden')->group(__DIR__.'/legacy-admin-travel.php');
+
 Route::prefix('admin')->name('admin.')->middleware('admin.hidden')->group(function (): void {
     Route::get('/', DashboardController::class)->middleware('permission:dashboard.view')->name('dashboard');
-    Route::get('/flights/search', FlightSearchPageController::class)->middleware('permission:bookings.view')->name('flights.search');
-    Route::resource('flight-offers', FlightOfferController::class)->except('show')->middleware('permission:offers.manage');
     Route::resource('flight-deals', FlightDealController::class)->except('show')->middleware('permission:offers.manage');
-    Route::post('/flights/search', FlightSearchController::class)->middleware(['permission:bookings.view', 'throttle:30,1'])->name('flights.search.store');
-    Route::post('/flights/offers/{offer}/revalidate', FlightRevalidationController::class)->middleware(['permission:bookings.manage', 'throttle:20,1'])->name('flights.offers.revalidate');
-    Route::get('/flights/offers/{offer}/book', [FlightOrderController::class, 'create'])->middleware('permission:bookings.manage')->name('flights.orders.create');
-    Route::post('/flights/offers/{offer}/book', [FlightOrderController::class, 'store'])->middleware(['permission:bookings.manage', 'throttle:10,1'])->name('flights.orders.store');
-    Route::get('/flights/orders/{order}', [FlightOrderController::class, 'show'])->middleware('permission:bookings.view')->name('flights.orders.show');
-    Route::get('/hotels/search', [HotelSearchPageController::class, 'index'])->middleware('permission:bookings.view')->name('hotels.search');
-    Route::get('/hotels/results', [HotelSearchPageController::class, 'results'])->middleware(['permission:bookings.view', 'throttle:30,1'])->name('hotels.results');
-    Route::get('/hotels/offers/{offer}/book', [HotelOrderController::class, 'create'])->middleware('permission:bookings.manage')->name('hotels.orders.create');
-    Route::post('/hotels/offers/{offer}/book', [HotelOrderController::class, 'store'])->middleware(['permission:bookings.manage', 'throttle:10,1'])->name('hotels.orders.store');
     Route::get('/bookings', [BookingController::class, 'index'])->middleware('permission:bookings.view')->name('bookings.index');
     Route::get('/bookings/flights', [BookingController::class, 'flights'])->middleware('permission:bookings.view')->name('bookings.flights');
     Route::get('/bookings/hotels', [BookingController::class, 'hotels'])->middleware('permission:bookings.view')->name('bookings.hotels');
@@ -251,27 +229,11 @@ Route::prefix('admin')->name('admin.')->middleware('admin.hidden')->group(functi
     Route::resource('permissions', PermissionController::class)
         ->except('show')
         ->middleware('permission:team.manage');
-    Route::resource('fair-rules', FairRuleController::class)->except(['show'])->middleware('permission:bookings.manage');
-    Route::resource('addons', AddonController::class)->except(['show'])->middleware('permission:offers.manage');
-    Route::resource('visas', VisaController::class)->except(['show'])->middleware('permission:services.manage');
-    Route::get('/visa-applications', [VisaApplicationController::class, 'index'])->middleware('permission:services.view')->name('visa-applications.index');
-    Route::get('/visa-applications/{visaApplication}', [VisaApplicationController::class, 'show'])->middleware('permission:services.view')->name('visa-applications.show');
-    Route::put('/visa-applications/{visaApplication}', [VisaApplicationController::class, 'update'])->middleware('permission:services.manage')->name('visa-applications.update');
     Route::resource('holidays', AdminHolidayPackageController::class)->except(['show'])->middleware('permission:services.manage');
-    Route::get('/partner-enquiries', [PartnerEnquiryController::class, 'index'])->middleware('permission:services.view')->name('partner-enquiries.index');
-    Route::get('/service-enquiries', [AdminServiceEnquiryController::class, 'index'])->middleware('permission:services.view')->name('service-enquiries.index');
-    Route::get('/service-enquiries/{serviceEnquiry}', [AdminServiceEnquiryController::class, 'show'])->whereUuid('serviceEnquiry')->middleware('permission:services.view')->name('service-enquiries.show');
-    Route::put('/service-enquiries/{serviceEnquiry}', [AdminServiceEnquiryController::class, 'update'])->whereUuid('serviceEnquiry')->middleware('permission:services.manage')->name('service-enquiries.update');
-    Route::post('/service-enquiries/{serviceEnquiry}/retry-email', [AdminServiceEnquiryController::class, 'retryEmail'])->whereUuid('serviceEnquiry')->middleware(['permission:services.manage', 'throttle:5,1'])->name('service-enquiries.retry-email');
-    Route::get('/partner-enquiries/{partnerEnquiry}', [PartnerEnquiryController::class, 'show'])->middleware('permission:services.view')->name('partner-enquiries.show');
-    Route::put('/partner-enquiries/{partnerEnquiry}', [PartnerEnquiryController::class, 'update'])->middleware('permission:services.manage')->name('partner-enquiries.update');
-    Route::post('/partner-enquiries/{partnerEnquiry}/retry-email', [PartnerEnquiryController::class, 'retryEmail'])->middleware(['permission:services.manage', 'throttle:5,1'])->name('partner-enquiries.retry-email');
     Route::resource('analytics/events', AnalyticsEventController::class)
         ->only(['index', 'show', 'destroy'])
         ->names(['index' => 'analytics.events.index', 'show' => 'analytics.events.show', 'destroy' => 'analytics.events.destroy'])
         ->middleware('permission:analytics.view');
-    Route::get('/travel-logs/{product}', [TravelLogController::class, 'index'])->whereIn('product', ['all', 'flight', 'hotel', 'visa', 'car'])->middleware('permission:integrations.view')->name('travel-logs.index');
-    Route::get('/travel-log/{travelLog}', [TravelLogController::class, 'show'])->middleware('permission:integrations.view')->name('travel-logs.show');
     Route::delete('roles/bulk', [RoleController::class, 'bulkDestroy'])->middleware('permission:team.manage')->name('roles.bulk-destroy');
     Route::resource('roles', RoleController::class)
         ->except('show')

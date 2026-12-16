@@ -2,11 +2,10 @@ import { Modal, Offcanvas } from 'bootstrap';
 import { majorAirports } from './airports';
 import { airlineLogoMarkup as renderAirlineLogo, handleAirlineLogoError } from './airline-logos';
 
-const page = document.querySelector('[data-admin-flight-search-page], [data-public-flight-results-page], [data-crm-flight-search-page]');
+const page = document.querySelector('[data-public-flight-results-page], [data-crm-flight-search-page]');
 
 if (page) {
     const isPublicResults = page.matches('[data-public-flight-results-page]');
-    const isCrmResults = page.matches('[data-crm-flight-search-page]');
     const searchRoot = page.querySelector('[data-flight-search]')
         || (isPublicResults ? document.querySelector('.results-inline-search [data-flight-search]') : null);
     const form = searchRoot?.querySelector('form') || null;
@@ -14,7 +13,7 @@ if (page) {
     const message = page.querySelector('.flight-search-message');
     const results = page.querySelector('.flight-results');
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
-    const searchUrl = page.dataset.searchUrl || '/admin/flights/search';
+    const searchUrl = page.dataset.searchUrl;
     const charterContact = page.dataset.charterContact || '';
     const reviewUrlTemplate = page.dataset.reviewUrlTemplate || '';
     const revalidateUrlTemplate = page.dataset.revalidateUrlTemplate || '';
@@ -287,7 +286,7 @@ if (page) {
         revalidationController = new AbortController();
 
         try {
-            const endpoint = (isPublicResults || isCrmResults) ? revalidateUrlTemplate.replace('__OFFER__', encodeURIComponent(offer.id)) : `/admin/flights/offers/${encodeURIComponent(offer.id)}/revalidate`;
+            const endpoint = revalidateUrlTemplate.replace('__OFFER__', encodeURIComponent(offer.id));
             const response = await fetch(endpoint, {
                 method: 'POST',
                 headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrfToken },

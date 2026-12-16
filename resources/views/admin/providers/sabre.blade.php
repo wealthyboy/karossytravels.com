@@ -116,9 +116,9 @@
                 <h2 class="h5">Operational tools</h2>
                 <p class="text-secondary">Review supplier requests and run live diagnostics.</p>
                 <div class="d-grid gap-2 mt-auto">
-                    <a class="btn btn-karossy" href="{{ route('admin.travel-logs.index', ['product' => 'all']) }}"><i class="bi bi-journal-text"></i> Open API logs</a>
-                    <a class="btn btn-outline-secondary" href="{{ route('admin.flights.search') }}"><i class="bi bi-airplane"></i> Test flight search</a>
-                    <a class="btn btn-outline-secondary" href="{{ route('admin.hotels.search') }}"><i class="bi bi-building"></i> Test hotel search</a>
+                    <a class="btn btn-karossy" href="{{ route('crm.travel-logs.index', ['product' => 'all']) }}"><i class="bi bi-journal-text"></i> Open API logs</a>
+                    <a class="btn btn-outline-secondary" href="{{ route('crm.travel.flights.index') }}"><i class="bi bi-airplane"></i> Test flight search</a>
+                    <a class="btn btn-outline-secondary" href="{{ route('crm.travel.hotels.index') }}"><i class="bi bi-building"></i> Test hotel search</a>
                 </div>
             </div>
         </div>

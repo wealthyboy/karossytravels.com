@@ -4,7 +4,13 @@
 @section('topbar-title', 'Prepare flight invoice')
 
 @section('content')
-<div class="crm-page-heading"><div><p class="crm-eyebrow">Flight desk · Pending payment</p><h1>Prepare customer invoice</h1><p>This records the customer’s request and routes it to an agent. It does not create a PNR or ticket.</p></div><a class="crm-button crm-button-quiet" href="{{ route('crm.travel.flights.index') }}"><i class="bi bi-arrow-left"></i> Flight desk</a></div>
+<div class="crm-page-heading">
+    <div><p class="crm-eyebrow">Flight desk · Pending payment</p><h1>Prepare customer invoice</h1><p>Save the customer’s request and assign it to an agent for payment follow-up.</p></div>
+    <div class="crm-heading-actions">
+        <a class="crm-button crm-button-quiet" href="{{ route('crm.travel.flights.index') }}"><i class="bi bi-arrow-left"></i> Flight desk</a>
+        <a class="crm-button crm-button-quiet" href="{{ route('crm.flights.orders.create', $offer) }}">Book directly</a>
+    </div>
+</div>
 
 <form method="POST" action="{{ route('crm.travel.flights.quote.store', $offer) }}" class="crm-flight-quote-form">@csrf
     <section class="crm-card crm-quote-summary"><div><span class="crm-card-kicker">Validated fare</span><h2>{{ data_get($offer->itinerary, '0.origin') }} → {{ data_get($offer->itinerary, (count($offer->itinerary) - 1).'.destination') }}</h2><p>{{ count($offer->itinerary) }} flight segment(s) · {{ strtoupper(data_get($offer->fare_summary, 'validating_airline', $offer->provider)) }}</p></div><strong>{{ \App\Support\CurrencyMetadata::format($offer->selling_total_minor, $offer->currency) }}</strong></section>

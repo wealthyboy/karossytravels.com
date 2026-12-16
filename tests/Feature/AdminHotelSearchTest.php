@@ -26,16 +26,16 @@ final class AdminHotelSearchTest extends TestCase
         $role->permissions()->attach($permissions);
         $user->roles()->attach($role);
 
-        $this->actingAs($user)->get('/admin/hotels/search')
+        $this->actingAs($user)->get(route('crm.travel.hotels.index'))
             ->assertOk()->assertSee('Search hotels')
-            ->assertSee('id="nav-hotels"', false)
-            ->assertSee('collapse show', false);
+            ->assertSee('id="crm-nav-hotels"', false)
+            ->assertSee('aria-controls="crm-nav-hotels" aria-expanded="true"', false);
 
-        $this->actingAs($user)->get('/admin/hotels/results?'.http_build_query([
+        $this->actingAs($user)->get('/crm/travel/hotels/results?'.http_build_query([
             'destination_code' => 'LOS', 'destination_label' => 'Lagos, Nigeria',
             'check_in' => now()->addDays(14)->toDateString(), 'check_out' => now()->addDays(16)->toDateString(),
             'adults' => 2, 'children' => 0, 'rooms' => 1, 'session_id' => (string) Str::uuid(),
-        ]))->assertOk()->assertSee('Karossy Grand Hotel')->assertSee('Hotel pricing rule and USD conversion applied');
+        ]))->assertOk()->assertSee('Karossy Grand Hotel')->assertSee('USD customer pricing applied')->assertSee('Book hotel');
 
         $this->assertDatabaseHas('hotel_searches', ['channel' => 'admin', 'user_id' => $user->id]);
     }
@@ -50,32 +50,32 @@ final class AdminHotelSearchTest extends TestCase
         $customer = Customer::create(['first_name' => 'Ada', 'last_name' => 'Okafor', 'email' => 'hotel@example.test', 'status' => 'active']);
         $addon = Addon::create(['type' => 'hotel', 'title' => 'Airport transfer', 'price_cents' => 1000, 'currency' => 'USD', 'active' => true]);
 
-        $this->actingAs($user)->get('/admin/hotels/results?'.http_build_query([
+        $this->actingAs($user)->get('/crm/travel/hotels/results?'.http_build_query([
             'destination_code' => 'LOS', 'destination_label' => 'Lagos, Nigeria',
             'check_in' => now()->addDays(14)->toDateString(), 'check_out' => now()->addDays(16)->toDateString(),
             'adults' => 2, 'children' => 0, 'rooms' => 1, 'session_id' => (string) Str::uuid(),
         ]))->assertOk();
         $offer = HotelOffer::firstOrFail();
 
-        $this->get(route('admin.hotels.orders.create', $offer))->assertOk()
+        $this->get(route('crm.hotels.orders.create', $offer))->assertOk()
             ->assertSee('Airport transfer')
             ->assertSee('Search by name, email or phone')
             ->assertSee('Add customer')
             ->assertSee('id="addHotelCustomerModal"', false)
             ->assertDontSee('<select id="customer_id"', false)
-            ->assertSee('id="nav-hotels"', false)
-            ->assertSee('collapse show', false);
+            ->assertSee('id="crm-nav-hotels"', false)
+            ->assertSee('aria-controls="crm-nav-hotels" aria-expanded="true"', false);
 
-        $hotelAddonPage = $this->get(route('admin.addons.edit', $addon))->assertOk();
-        $this->assertMatchesRegularExpression('/<div class="collapse show" id="nav-hotels">/', $hotelAddonPage->getContent());
-        $this->assertDoesNotMatchRegularExpression('/<div class="collapse show" id="nav-flights">/', $hotelAddonPage->getContent());
+        $this->get(route('crm.addons.edit', $addon))->assertOk()
+            ->assertSee('aria-controls="crm-nav-hotels" aria-expanded="true"', false)
+            ->assertSee('aria-controls="crm-nav-flights" aria-expanded="false"', false);
 
         $flightAddon = Addon::create(['type' => 'flight', 'title' => 'Extra baggage', 'price_cents' => 2000, 'currency' => 'USD', 'active' => true]);
-        $flightAddonPage = $this->get(route('admin.addons.edit', $flightAddon))->assertOk();
-        $this->assertMatchesRegularExpression('/<div class="collapse show" id="nav-flights">/', $flightAddonPage->getContent());
-        $this->assertDoesNotMatchRegularExpression('/<div class="collapse show" id="nav-hotels">/', $flightAddonPage->getContent());
+        $this->get(route('crm.addons.edit', $flightAddon))->assertOk()
+            ->assertSee('aria-controls="crm-nav-flights" aria-expanded="true"', false)
+            ->assertSee('aria-controls="crm-nav-hotels" aria-expanded="false"', false);
 
-        $this->post(route('admin.hotels.orders.store', $offer), [
+        $this->post(route('crm.hotels.orders.store', $offer), [
             'customer_id' => $customer->id, 'addons' => [$addon->id],
             'operator_markup_type' => 'percentage', 'operator_markup_value' => 10,
         ])->assertRedirect();

@@ -37,7 +37,7 @@ final class FlightPromotionsTest extends TestCase
 
     public function test_admin_creates_one_card_and_one_live_rule_for_multiple_airlines(): void
     {
-        $this->actingAs($this->admin())->post(route('admin.flight-offers.store'), $this->offerInput())
+        $this->actingAs($this->admin())->post(route('crm.flight-offers.store'), $this->offerInput())
             ->assertSessionHasNoErrors()->assertRedirect();
         $offer = FlightOffer::firstOrFail();
         $this->assertSame(['QR', 'TK'], $offer->deal->airline_codes);
@@ -132,10 +132,10 @@ final class FlightPromotionsTest extends TestCase
 
     public function test_update_changes_the_same_rule_and_all_airlines_clears_the_selected_list(): void
     {
-        $this->actingAs($this->admin())->post(route('admin.flight-offers.store'), $this->offerInput())->assertSessionHasNoErrors();
+        $this->actingAs($this->admin())->post(route('crm.flight-offers.store'), $this->offerInput())->assertSessionHasNoErrors();
         $offer = FlightOffer::firstOrFail();
         $dealId = $offer->flight_deal_id;
-        $this->put(route('admin.flight-offers.update', $offer), [...$this->offerInput(), 'airline_scope' => 'all', 'discount_percent' => 15])
+        $this->put(route('crm.flight-offers.update', $offer), [...$this->offerInput(), 'airline_scope' => 'all', 'discount_percent' => 15])
             ->assertSessionHasNoErrors();
         $this->assertDatabaseCount('flight_deals', 1);
         $this->assertSame($dealId, $offer->fresh()->flight_deal_id);
@@ -143,20 +143,20 @@ final class FlightPromotionsTest extends TestCase
         $this->assertSame([], $offer->fresh()->deal->airline_codes);
         $this->assertSame(1500, $this->discount('BA')['discount_minor']);
         $this->get(route('admin.flight-deals.index'))->assertOk()->assertSee('All airlines');
-        $this->get(route('admin.flight-offers.edit', $offer))->assertOk()->assertSee('Featured airline')->assertSee('Promotion starts');
+        $this->get(route('crm.flight-offers.edit', $offer))->assertOk()->assertSee('Featured airline')->assertSee('Promotion starts');
     }
 
     public function test_draft_disabled_and_deleted_cards_cannot_leave_a_live_discount_running(): void
     {
-        $this->actingAs($this->admin())->post(route('admin.flight-offers.store'), [...$this->offerInput(), 'active' => 0])->assertSessionHasNoErrors();
+        $this->actingAs($this->admin())->post(route('crm.flight-offers.store'), [...$this->offerInput(), 'active' => 0])->assertSessionHasNoErrors();
         $offer = FlightOffer::firstOrFail();
         $this->assertSame(0, $this->discount('QR')['discount_minor']);
-        $this->put(route('admin.flight-offers.update', $offer), $this->offerInput())->assertSessionHasNoErrors();
+        $this->put(route('crm.flight-offers.update', $offer), $this->offerInput())->assertSessionHasNoErrors();
         $this->assertSame(1000, $this->discount('QR')['discount_minor']);
-        $this->put(route('admin.flight-offers.update', $offer), [...$this->offerInput(), 'promotion_enabled' => 0])->assertSessionHasNoErrors();
+        $this->put(route('crm.flight-offers.update', $offer), [...$this->offerInput(), 'promotion_enabled' => 0])->assertSessionHasNoErrors();
         $this->assertSame(0, $this->discount('QR')['discount_minor']);
-        $this->put(route('admin.flight-offers.update', $offer), $this->offerInput())->assertSessionHasNoErrors();
-        $this->delete(route('admin.flight-offers.destroy', $offer))->assertRedirect();
+        $this->put(route('crm.flight-offers.update', $offer), $this->offerInput())->assertSessionHasNoErrors();
+        $this->delete(route('crm.flight-offers.destroy', $offer))->assertRedirect();
         $this->assertSame(0, $this->discount('QR')['discount_minor']);
     }
 
@@ -174,7 +174,7 @@ final class FlightPromotionsTest extends TestCase
             [['travel_from' => '2026-11-01', 'travel_until' => '2026-10-30'], 'travel_until'],
             [['airline_code' => 'BA'], 'airline_code'],
         ] as [$changes, $error]) {
-            $this->postJson(route('admin.flight-offers.store'), [...$this->offerInput(), ...$changes])->assertUnprocessable()->assertJsonValidationErrors($error);
+            $this->postJson(route('crm.flight-offers.store'), [...$this->offerInput(), ...$changes])->assertUnprocessable()->assertJsonValidationErrors($error);
         }
         $this->assertDatabaseCount('flight_deals', 0);
         $this->assertDatabaseCount('flight_offers', 0);
@@ -194,7 +194,7 @@ final class FlightPromotionsTest extends TestCase
     public function test_unauthorized_customer_cannot_create_or_update_promotions(): void
     {
         $this->actingAs(User::factory()->create(['account_type' => 'b2c']))
-            ->postJson(route('admin.flight-offers.store'), $this->offerInput())->assertForbidden();
+            ->postJson(route('crm.flight-offers.store'), $this->offerInput())->assertForbidden();
         $this->assertDatabaseCount('flight_deals', 0);
     }
 

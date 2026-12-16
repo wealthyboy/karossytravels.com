@@ -28,9 +28,10 @@ final class FlightQuoteController extends Controller
     public function revalidate(Request $request, TravelOffer $offer, FlightRevalidationService $service): JsonResponse
     {
         try {
-            $service->revalidate($offer);
+            $result = $service->revalidate($offer);
 
             return ApiResponse::success($request, [
+                ...$result,
                 'continue_url' => route('crm.travel.flights.quote.create', $offer),
             ]);
         } catch (Throwable $exception) {

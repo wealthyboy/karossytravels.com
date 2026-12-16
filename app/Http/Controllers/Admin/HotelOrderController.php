@@ -28,7 +28,7 @@ final class HotelOrderController extends Controller
                 $addon->setAttribute('display_price_minor', $rates->convertMinor($addon->price_cents, $addon->currency, $offer->currency)['amount_minor']);
             });
 
-        return view('admin.hotels.book', compact('offer', 'customers', 'addons'));
+        return view('crm.hotels.book', compact('offer', 'customers', 'addons'));
     }
 
     public function store(CreateHotelOrderRequest $request, HotelOffer $offer, HotelOrderService $service): RedirectResponse
@@ -50,7 +50,7 @@ final class HotelOrderController extends Controller
             return back()->withInput()->with('error', 'The hotel booking could not be completed. Check the API logs and try again.');
         }
 
-        return redirect()->route('admin.bookings.show', $order->bookings->first())
+        return redirect()->route('crm.bookings.show', $order->bookings->first())
             ->with('success', $order->status === 'confirmed' ? 'Hotel booking confirmed.' : 'Hotel booking request recorded for confirmation.');
     }
 }

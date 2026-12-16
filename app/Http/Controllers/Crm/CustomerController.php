@@ -9,6 +9,7 @@ use App\Models\CrmTask;
 use App\Models\Customer;
 use App\Support\AuditLogger;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -36,12 +37,23 @@ final class CustomerController extends Controller
         return view('crm.customers.create');
     }
 
-    public function store(StoreCustomerRequest $request, AuditLogger $audit): RedirectResponse
+    public function store(StoreCustomerRequest $request, AuditLogger $audit): RedirectResponse|JsonResponse
     {
-        $customer = Customer::create($request->validated());
+        $customer = Customer::create($request->validated() + [
+            'owner_user_id' => $request->user()->isB2b() ? $request->user()->id : null,
+        ]);
         $audit->record('customer.created', "Created customer {$customer->email} from CRM.", $customer, after: $customer->only([
             'title', 'first_name', 'middle_name', 'last_name', 'email', 'phone', 'status',
         ]));
+
+        if ($request->expectsJson()) {
+            return response()->json(['data' => [
+                'id' => $customer->id,
+                'name' => $customer->full_name,
+                'email' => $customer->email,
+                'phone' => $customer->phone,
+            ]], 201);
+        }
 
         return redirect()->route('crm.customers.show', $customer)
             ->with('success', 'Customer profile created in CRM.');

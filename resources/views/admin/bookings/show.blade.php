@@ -34,7 +34,7 @@
     </div>
     <div class="booking-view-actions">
         @if($booking->product_type === 'flight' && $order)
-            <a class="btn btn-outline-secondary" href="{{ route('admin.flights.orders.show', $order) }}"><i class="bi bi-airplane me-2"></i>Full itinerary</a>
+            <a class="btn btn-outline-secondary" href="{{ route('crm.flights.orders.show', $order) }}"><i class="bi bi-airplane me-2"></i>Full itinerary</a>
         @endif
         @if($canManage && ! $isClosed)
             <button class="btn btn-light" type="button" data-bs-toggle="modal" data-bs-target="#modifyBookingModal"><i class="bi bi-pencil-square me-2"></i>Modify</button>

@@ -109,19 +109,19 @@ final class PublicEnquiryDeliveryTest extends TestCase
         $enquiry = ServiceEnquiry::firstOrFail();
         $this->assertSame('accepted', data_get($enquiry->email_delivery, 'customer.state'));
         $this->assertSame('failed', data_get($enquiry->email_delivery, 'team.state'));
-        $this->post(route('admin.service-enquiries.retry-email', $enquiry))->assertNotFound();
-        $this->actingAs($this->staff(['services.view']))->post(route('admin.service-enquiries.retry-email', $enquiry))->assertForbidden();
+        $this->postJson(route('crm.service-enquiries.retry-email', $enquiry))->assertUnauthorized();
+        $this->actingAs($this->staff(['services.view']))->post(route('crm.service-enquiries.retry-email', $enquiry))->assertForbidden();
 
         $this->actingAs($this->staff(['services.view', 'services.manage']))
-            ->post(route('admin.service-enquiries.retry-email', $enquiry))->assertRedirect()->assertSessionHas('success');
+            ->post(route('crm.service-enquiries.retry-email', $enquiry))->assertRedirect()->assertSessionHas('success');
         $this->assertSame('accepted', data_get($enquiry->fresh()->email_delivery, 'team.state'));
         Http::assertSentCount(3);
         $this->assertCount(1, Http::recorded(fn ($request) => data_get($request->data(), 'to.0.email_address.address') === 'customer@example.test'));
         Http::assertSent(fn ($request) => data_get($request->data(), 'to.0.email_address.address') === 'requests@example.test'
             && data_get($request->data(), 'cc.0.email_address.address') === 'team@example.test'
             && data_get($request->data(), 'bcc.0.email_address.address') === 'private@example.test');
-        $this->get(route('admin.service-enquiries.index', ['type' => 'contact']))->assertOk()->assertSee($enquiry->reference);
-        $this->get(route('admin.service-enquiries.show', $enquiry))->assertOk()->assertSee('Email delivery')->assertSee('Accepted');
+        $this->get(route('crm.service-enquiries.index', ['type' => 'contact']))->assertOk()->assertSee($enquiry->reference);
+        $this->get(route('crm.service-enquiries.show', $enquiry))->assertOk()->assertSee('Email delivery')->assertSee('Accepted');
     }
 
     public function test_accepted_delivery_is_not_sent_twice_and_settings_changes_apply_to_the_next_request(): void

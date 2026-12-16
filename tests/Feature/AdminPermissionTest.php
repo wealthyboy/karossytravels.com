@@ -46,7 +46,7 @@ final class AdminPermissionTest extends TestCase
             ->get('/admin/providers/sabre')
             ->assertOk()
             ->assertSee('Travel supplier')
-            ->assertSee('API Logs')
+            ->assertSee(route('crm.travel-logs.index', ['product' => 'all']))
             ->assertDontSee('access_token');
     }
 }

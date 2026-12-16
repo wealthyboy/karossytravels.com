@@ -25,12 +25,12 @@ final class AddonController extends Controller
             ->paginate(20)
             ->withQueryString();
 
-        return view('admin.addons.index', compact('addons', 'type'));
+        return view('crm.addons.index', compact('addons', 'type'));
     }
 
     public function create(Request $request): View
     {
-        return view('admin.addons.create', ['type' => in_array($request->query('type'), ['flight', 'hotel'], true) ? $request->query('type') : 'flight']);
+        return view('crm.addons.create', ['type' => in_array($request->query('type'), ['flight', 'hotel'], true) ? $request->query('type') : 'flight']);
     }
 
     public function store(Request $request, AuditLogger $audit): RedirectResponse
@@ -42,12 +42,12 @@ final class AddonController extends Controller
         $addon = Addon::create($data);
         $audit->record('addon.created', "Created {$addon->type} add-on {$addon->title}.", $addon, after: $addon->toArray());
 
-        return redirect()->route('admin.addons.edit', $addon)->with('success', 'Add-on created successfully.');
+        return redirect()->route('crm.addons.edit', $addon)->with('success', 'Add-on created successfully.');
     }
 
     public function edit(Addon $addon): View
     {
-        return view('admin.addons.edit', ['addon' => $addon]);
+        return view('crm.addons.edit', ['addon' => $addon]);
     }
 
     public function update(Request $request, Addon $addon, AuditLogger $audit): RedirectResponse
@@ -61,7 +61,7 @@ final class AddonController extends Controller
         $addon->update($data);
         $audit->record('addon.updated', "Updated {$addon->type} add-on {$addon->title}.", $addon, $before, $addon->fresh()->toArray());
 
-        return redirect()->route('admin.addons.edit', $addon)->with('success', 'Add-on updated successfully.');
+        return redirect()->route('crm.addons.edit', $addon)->with('success', 'Add-on updated successfully.');
     }
 
     public function destroy(Addon $addon, AuditLogger $audit): RedirectResponse
@@ -71,7 +71,7 @@ final class AddonController extends Controller
         if ($addon->image_path) Storage::disk('public')->delete($addon->image_path);
         $addon->delete();
 
-        return redirect()->route('admin.addons.index', ['type' => $type])->with('success', 'Add-on deleted successfully.');
+        return redirect()->route('crm.addons.index', ['type' => $type])->with('success', 'Add-on deleted successfully.');
     }
 
     /** @return array<string, mixed> */

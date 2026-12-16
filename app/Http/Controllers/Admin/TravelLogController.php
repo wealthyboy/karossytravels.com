@@ -11,8 +11,6 @@ final class TravelLogController extends Controller
 {
     public function index(Request $request, string $product): View
     {
-        abort_unless(in_array($product, ['all', 'flight', 'hotel'], true), 404);
-
         $logs = TravelLog::query()
             ->with('user:id,name,email')
             ->when($product !== 'all', fn ($query) => $query->where('product_type', $product))
@@ -22,11 +20,11 @@ final class TravelLogController extends Controller
             ->paginate(40)
             ->withQueryString();
 
-        return view('admin.travel-logs.index', compact('logs', 'product'));
+        return view('crm.travel-logs.index', compact('logs', 'product'));
     }
 
     public function show(TravelLog $travelLog): View
     {
-        return view('admin.travel-logs.show', ['log' => $travelLog->load('user:id,name,email')]);
+        return view('crm.travel-logs.show', ['log' => $travelLog->load('user:id,name,email')]);
     }
 }

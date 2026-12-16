@@ -22,7 +22,7 @@ final class AdminFlightSearchTest extends TestCase
         $role->permissions()->attach($permission);
         $admin->roles()->attach($role);
 
-        $this->actingAs($admin)->postJson('/admin/flights/search', [
+        $this->actingAs($admin)->postJson('/crm/travel/flights/search', [
             'origin' => 'LOS',
             'destination' => 'ABV',
             'departure_date' => now()->addWeek()->toDateString(),
@@ -42,9 +42,9 @@ final class AdminFlightSearchTest extends TestCase
         $this->assertDatabaseHas('travel_offers', ['channel' => 'admin']);
     }
 
-    public function test_guest_cannot_discover_the_admin_search_endpoint(): void
+    public function test_guest_cannot_search_flights_in_the_crm(): void
     {
-        $this->postJson('/admin/flights/search')->assertNotFound();
+        $this->postJson('/crm/travel/flights/search')->assertUnauthorized();
     }
 
     public function test_admin_can_revalidate_a_selected_round_trip_fare(): void
@@ -57,7 +57,7 @@ final class AdminFlightSearchTest extends TestCase
         $role->permissions()->attach($permissions);
         $admin->roles()->attach($role);
 
-        $search = $this->actingAs($admin)->postJson('/admin/flights/search', [
+        $search = $this->actingAs($admin)->postJson('/crm/travel/flights/search', [
             'origin' => 'LOS',
             'destination' => 'LHR',
             'departure_date' => now()->addWeek()->toDateString(),
@@ -73,7 +73,7 @@ final class AdminFlightSearchTest extends TestCase
 
         $offerId = $search->json('data.offers.0.id');
 
-        $this->postJson("/admin/flights/offers/{$offerId}/revalidate")
+        $this->postJson("/crm/travel/flights/offers/{$offerId}/revalidate")
             ->assertOk()
             ->assertJsonPath('data.available', true)
             ->assertJsonPath('data.offer_id', $offerId)
@@ -86,8 +86,8 @@ final class AdminFlightSearchTest extends TestCase
             'first_name' => 'Ada', 'last_name' => 'Okafor', 'email' => 'ada@example.test',
             'phone' => '+2348012345678', 'status' => 'active',
         ]);
-        $this->get("/admin/flights/offers/{$offerId}/book")->assertOk()->assertSee('No payment is collected');
-        $this->post("/admin/flights/offers/{$offerId}/book", [
+        $this->get("/crm/travel/flights/offers/{$offerId}/book")->assertOk()->assertSee('No payment is collected');
+        $this->post("/crm/travel/flights/offers/{$offerId}/book", [
             'customer_id' => $customer->id,
             'travellers' => [[
                 'type' => 'ADT', 'title' => 'Ms', 'first_name' => 'Ada', 'last_name' => 'Okafor',
@@ -112,7 +112,7 @@ final class AdminFlightSearchTest extends TestCase
         $role->permissions()->attach($permissions);
         $admin->roles()->attach($role);
 
-        $search = $this->actingAs($admin)->postJson('/admin/flights/search', [
+        $search = $this->actingAs($admin)->postJson('/crm/travel/flights/search', [
             'origin' => 'LOS', 'destination' => 'LHR',
             'departure_date' => now()->addWeek()->toDateString(),
             'trip_type' => 'one_way', 'cabin' => 'economy',
@@ -121,14 +121,14 @@ final class AdminFlightSearchTest extends TestCase
         ])->assertOk();
 
         $offerId = $search->json('data.offers.0.id');
-        $this->postJson("/admin/flights/offers/{$offerId}/revalidate")->assertOk();
+        $this->postJson("/crm/travel/flights/offers/{$offerId}/revalidate")->assertOk();
         $customer = Customer::create([
             'first_name' => 'Jacob', 'last_name' => 'Atam', 'email' => 'jacob@example.test',
             'phone' => '+2348012345678', 'status' => 'active',
         ]);
 
-        $this->from("/admin/flights/offers/{$offerId}/book")
-            ->post("/admin/flights/offers/{$offerId}/book", [
+        $this->from("/crm/travel/flights/offers/{$offerId}/book")
+            ->post("/crm/travel/flights/offers/{$offerId}/book", [
                 'customer_id' => $customer->id,
                 'travellers' => [[
                     'type' => 'ADT', 'title' => 'Mr', 'first_name' => 'Jacob', 'last_name' => 'Atam2',
@@ -137,7 +137,7 @@ final class AdminFlightSearchTest extends TestCase
                     'passport_expiry' => now()->addYears(2)->toDateString(),
                 ]],
             ])
-            ->assertRedirect("/admin/flights/offers/{$offerId}/book")
+            ->assertRedirect("/crm/travel/flights/offers/{$offerId}/book")
             ->assertSessionHasErrors('travellers.0.last_name');
 
         $this->assertDatabaseCount('orders', 0);

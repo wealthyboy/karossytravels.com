@@ -10,6 +10,7 @@ use App\Travel\FlightSearchService;
 use App\Travel\HotelSearchService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Throwable;
 
 final class TravelDeskController extends Controller
@@ -51,7 +52,7 @@ final class TravelDeskController extends Controller
         ]);
     }
 
-    public function searchHotels(HotelSearchRequest $request, HotelSearchService $service): View
+    public function searchHotels(HotelSearchRequest $request, HotelSearchService $service): View|RedirectResponse
     {
         $criteria = $request->validated();
 

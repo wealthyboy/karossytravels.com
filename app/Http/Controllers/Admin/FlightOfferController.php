@@ -21,14 +21,14 @@ final class FlightOfferController extends Controller
 {
     public function index(): View
     {
-        return view('admin.flight-offers.index', [
+        return view('crm.flight-offers.index', [
             'offers' => FlightOffer::query()->with('deal')->orderBy('sort_order')->orderBy('departure_date')->paginate(20),
         ]);
     }
 
     public function create(): View
     {
-        return view('admin.flight-offers.create', ['airlines' => Airline::where('active', true)->orderBy('name')->get()]);
+        return view('crm.flight-offers.create', ['airlines' => Airline::where('active', true)->orderBy('name')->get()]);
     }
 
     public function store(Request $request, AuditLogger $audit): RedirectResponse
@@ -48,14 +48,14 @@ final class FlightOfferController extends Controller
         });
         $audit->record('flight-offer.created', "Created flight offer {$offer->origin_airport} to {$offer->destination_airport}.", $offer, after: $offer->fresh('deal')->toArray());
 
-        return redirect()->route('admin.flight-offers.edit', $offer)->with('success', 'Flight offer created.');
+        return redirect()->route('crm.flight-offers.edit', $offer)->with('success', 'Flight offer created.');
     }
 
     public function edit(FlightOffer $flightOffer): View
     {
         $flightOffer->load('deal.airline');
 
-        return view('admin.flight-offers.edit', ['flightOffer' => $flightOffer, 'airlines' => Airline::where('active', true)->orderBy('name')->get()]);
+        return view('crm.flight-offers.edit', ['flightOffer' => $flightOffer, 'airlines' => Airline::where('active', true)->orderBy('name')->get()]);
     }
 
     public function update(Request $request, FlightOffer $flightOffer, AuditLogger $audit): RedirectResponse
