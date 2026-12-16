@@ -24,7 +24,7 @@ final class InboxReply
         $configured = CrmMailbox::where('address', strtolower($address))->first();
         if ($configured) {
             return $configured->enabled && $configured->connected() && $this->belongsToAccount($conversation, $configured->account_id)
-                ? $configured->only(['address', 'account_id', 'refresh_token']) : null;
+                ? $configured->only(['address', 'account_id', 'folder_id', 'refresh_token']) : null;
         }
         if (! $this->zoho->configured('mail')) {
             return null;

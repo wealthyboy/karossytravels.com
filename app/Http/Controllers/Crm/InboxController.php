@@ -6,13 +6,17 @@ use App\Http\Controllers\Controller;
 use App\Models\CrmConversation;
 use App\Models\CrmMailbox;
 use App\Models\CrmMessage;
+use App\Services\Zoho\BookingMailImporter;
 use App\Services\Zoho\InboxReply;
 use App\Support\EmailReplyMarkup;
+use App\Support\InboundEmailMarkup;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Response;
+use RuntimeException;
 
 final class InboxController extends Controller
 {
@@ -67,6 +71,24 @@ final class InboxController extends Controller
         $conversation->load(['customer', 'booking.order', 'assignee']);
         $messages = $conversation->messages()->reorder()->with('sender:id,name')
             ->orderByRaw('COALESCE(sent_at, created_at) DESC')->latest('id')->paginate(30);
+        $inbound = $messages->getCollection()->filter(fn (CrmMessage $message) =>
+            $message->channel === 'email' && $message->direction === 'inbound');
+        $purpose = $request->header('Sec-Purpose', $request->header('Purpose', ''));
+        if ($request->isMethod('GET') && ! str_contains($purpose, 'prefetch')) {
+            foreach ($inbound as $message) {
+                $message->openActivities()->firstOrCreate(['actor_user_id' => $request->user()->id], [
+                    'type' => 'email',
+                    'subject' => 'Opened email',
+                    'body' => $message->subject ?: ($conversation->subject ?: '(No subject)'),
+                    'occurred_at' => now(),
+                    'customer_id' => $message->customer_id ?? $conversation->customer_id,
+                    'booking_id' => $message->booking_id ?? $conversation->booking_id,
+                    'assigned_user_id' => $conversation->assigned_user_id,
+                    'metadata' => ['conversation_id' => $conversation->id, 'mailbox' => $message->to_address],
+                ]);
+            }
+        }
+        $inbound->load('openActivities.actor:id,name');
         $source = $conversation->messages()->reorder()->where('direction', 'inbound')->latest('sent_at')->latest('created_at')->first();
         $draft = $request->old('body_html');
         $draftText = $request->old('body');
@@ -78,6 +100,40 @@ final class InboxController extends Controller
             'mailbox' => $reply->connection($conversation)['address'] ?? null,
             'draftHtml' => is_string($draft) ? EmailReplyMarkup::clean($draft) : '',
             'draftText' => is_string($draftText) ? $draftText : '',
+        ]);
+    }
+
+    public function emailPreview(Request $request, CrmConversation $conversation, BookingMailImporter $importer, InboxReply $reply): Response
+    {
+        $message = $conversation->messages()->whereKey($request->route('message'))
+            ->where('channel', 'email')->where('direction', 'inbound')->where('provider', 'zoho_mail')->firstOrFail();
+        $html = $message->metadata['body_html'] ?? null;
+        if (! is_string($html)) {
+            $mailbox = $reply->connection($conversation);
+            $id = (string) ($message->metadata['zoho_message_id'] ?? '');
+            if (! empty($mailbox['folder_id']) && ctype_digit($id) && $message->provider_message_id === 'zoho:'.$mailbox['account_id'].':'.$id) {
+                try {
+                    $html = $importer->content((string) $mailbox['account_id'], (string) $mailbox['folder_id'], $id,
+                        $mailbox['refresh_token'] ?? null);
+                } catch (RuntimeException) {
+                    // Previously imported plain text stays readable when Zoho is unavailable.
+                    $html = null;
+                }
+                if (is_string($html)) {
+                    $message->update(['metadata' => [...$message->metadata, 'body_html' => $html]]);
+                }
+            }
+        }
+
+        $showImages = $request->boolean('images');
+
+        return response(InboundEmailMarkup::document(is_string($html) ? $html : '', (string) $message->body, $showImages), 200, [
+            'Content-Type' => 'text/html; charset=utf-8',
+            'Cache-Control' => 'private, no-store',
+            'Referrer-Policy' => 'no-referrer',
+            'X-Content-Type-Options' => 'nosniff',
+            'Content-Security-Policy' => "default-src 'none'; style-src 'unsafe-inline'; img-src ".($showImages ? 'https: data:' : 'data:')
+                ."; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; sandbox allow-same-origin allow-popups allow-popups-to-escape-sandbox",
         ]);
     }
 

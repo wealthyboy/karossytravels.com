@@ -32,7 +32,11 @@ Routing chooses active customer-agent/operations staff with a live session (seen
 
 Website flight and hotel confirmations blind-copy `ZOHO_BOOKING_COPY_TO`, which defaults to `bookings@achusystems.com`. Set this to the new bookings address when switching domains or leave it empty to pause copies. The CRM shows a top-right alert for newly imported emails with a link to the conversation or inbox.
 
-`php artisan crm:sync-zoho-mail` also runs each minute through the Laravel scheduler. The command imports plain-text email bodies, groups messages by account and thread, preserves previously imported records, and reports sync status per connected mailbox. It scans up to 10,000 messages per configured folder. Repeat imports leave existing messages in place. Attachments remain available in Zoho Mail.
+The first time a staff member opens an incoming email in a conversation, the CRM records the staff member and time in **Team activity** and under **Opened by** on the email. Opening a later page of a conversation records the incoming emails on that page.
+
+`php artisan crm:sync-zoho-mail` also runs each minute through the Laravel scheduler. The command keeps the HTML for the email viewer alongside the plain text used in inbox previews. Previously imported emails fetch their HTML from Zoho when viewed. The viewer displays the email in an isolated frame and loads remote images when a staff member selects **Show remote images**.
+
+The sync groups messages by account and thread, reports status per mailbox, and scans up to 10,000 messages per configured folder. Repeat imports preserve existing messages. Attachments remain available in Zoho Mail.
 
 ## Marketing
 

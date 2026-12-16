@@ -229,6 +229,8 @@ $registerCrmRoutes = function (bool $includeDashboard = true): void {
         Route::get('/inbox', [CrmInboxController::class, 'index'])->name('inbox.index');
         Route::get('/inbox/notifications', [CrmInboxController::class, 'notifications'])->name('inbox.notifications');
         Route::get('/inbox/{conversation}', [CrmInboxController::class, 'show'])->whereUuid('conversation')->name('inbox.show');
+        Route::get('/inbox/{conversation}/messages/{message}/preview', [CrmInboxController::class, 'emailPreview'])
+            ->whereUuid(['conversation', 'message'])->name('inbox.preview');
         Route::post('/inbox/{conversation}/reply', [CrmInboxController::class, 'reply'])->whereUuid('conversation')->middleware('throttle:20,1')->name('inbox.reply');
         Route::patch('/inbox/{conversation}', [CrmInboxController::class, 'update'])->whereUuid('conversation')->name('inbox.update');
 

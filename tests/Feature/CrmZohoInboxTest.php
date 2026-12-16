@@ -125,7 +125,7 @@ final class CrmZohoInboxTest extends TestCase
             'https://mail.zoho.eu/api/accounts/200/messages/99' => Http::response(['status' => ['code' => 200]]),
         ]);
         $this->actingAs($staff)->get(route('crm.inbox.show', $conversation))->assertOk()
-            ->assertSee($source->body)->assertSee('Send reply');
+            ->assertSee(route('crm.inbox.preview', [$conversation, $source]))->assertSee('Send reply');
         for ($attempt = 0; $attempt < 2; $attempt++) {
             $this->post($replyUrl, $data)->assertRedirect(route('crm.inbox.show', $conversation))->assertSessionHasNoErrors();
         }
@@ -201,8 +201,72 @@ final class CrmZohoInboxTest extends TestCase
             && $request['content'] === $saved->metadata['body_html']);
         $this->get(route('crm.inbox.show', $conversation))->assertOk()
             ->assertSee('<strong>À bientôt</strong>', false)
-            ->assertSee('href="https://example.test/trips"', false)
+            ->assertSee('href="https://example.test/trips"', false);
+        $mailbox->update(['enabled' => false]);
+        $this->get(route('crm.inbox.preview', [$conversation, $source]))->assertOk()
             ->assertSee('&lt;b&gt;Plain incoming text&lt;/b&gt;', false);
+    }
+
+    public function test_opening_an_email_is_logged_once_per_staff_member_and_shown_in_team_activity(): void
+    {
+        $mailbox = $this->connect('Bookings', '100', '10', 'bookings-refresh');
+        [$conversation, $source] = $this->conversation($mailbox);
+        $source->update(['subject' => 'Itinerary request']);
+        $outbound = $conversation->messages()->create(['channel' => 'email', 'direction' => 'outbound']);
+        $staff = $this->staff();
+        $owner = $this->staff(owner: true);
+        $url = route('crm.inbox.show', $conversation);
+
+        $this->actingAs($staff)->get(route('crm.inbox.index'))->assertOk();
+        $this->head($url)->assertOk();
+        $this->get($url, ['Sec-Purpose' => 'prefetch'])->assertOk();
+        $this->assertDatabaseMissing('crm_activities', ['email_message_id' => $source->id]);
+
+        $this->get($url)->assertOk()->assertSee('Opened by '.$staff->name);
+        $this->get($url)->assertOk();
+        $this->actingAs($owner)->get($url)->assertOk()->assertSee('Opened by 2 staff members');
+        $this->assertDatabaseCount('crm_activities', 2);
+        $this->assertDatabaseHas('crm_activities', [
+            'email_message_id' => $source->id, 'actor_user_id' => $staff->id, 'subject' => 'Opened email',
+        ]);
+        $this->assertDatabaseMissing('crm_activities', ['email_message_id' => $outbound->id]);
+        $this->get(route('crm.team.index'))->assertOk()
+            ->assertSee('Opened email')->assertSee('Itinerary request')->assertSee($staff->name);
+    }
+
+    public function test_incoming_html_keeps_newsletter_layout_and_fetches_older_messages_once(): void
+    {
+        $mailbox = $this->connect('Bookings', '100', '10', 'bookings-refresh');
+        [$conversation, $source] = $this->conversation($mailbox);
+        $html = '<html><head><style>.story{color:#202020}</style></head><body>'
+            .'<table width="600"><tr><td class="story"><h1>Weekly newsletter</h1>'
+            .'<img src="https://example.test/logo.png" alt="Logo" onload="unexpected()">'
+            .'<a href="https://example.test/read">Read more</a>'
+            .'<a href="javascript:unexpected()">Other text</a>'
+            .'<form action="/"><input></form><script>unexpected()</script></td></tr></table></body></html>';
+        Http::fake([
+            'https://accounts.zoho.eu/oauth/v2/token' => Http::response(['access_token' => 'bookings-access']),
+            'https://mail.zoho.eu/api/accounts/100/folders/10/messages/99/content' => Http::response(['data' => ['content' => $html]]),
+        ]);
+        $url = route('crm.inbox.preview', [$conversation, $source]);
+        $customer = User::factory()->create(['account_type' => 'b2c', 'status' => 'active']);
+        $this->actingAs($customer)->get($url)->assertForbidden();
+        $this->actingAs($this->staff())->get($url)->assertOk()
+            ->assertHeader('Referrer-Policy', 'no-referrer')
+            ->assertSee('<h1>Weekly newsletter</h1>', false)
+            ->assertSee('<table width="600">', false)
+            ->assertSee('.story{color:#202020}', false)
+            ->assertSee('href="https://example.test/read"', false)
+            ->assertDontSee('src="https://example.test/logo.png"', false)
+            ->assertDontSee('unexpected()')
+            ->assertDontSee('<form', false);
+        $preview = $this->get($url.'?images=1')->assertOk()->assertSee('src="https://example.test/logo.png"', false);
+        $this->assertStringContainsString("default-src 'none';", $preview->headers->get('Content-Security-Policy'));
+        $this->assertStringContainsString('sandbox allow-same-origin', $preview->headers->get('Content-Security-Policy'));
+        $this->assertSame($html, $source->refresh()->metadata['body_html']);
+        Http::assertSentCount(2);
+        [$otherConversation] = $this->conversation($this->connect('Support', '200', '20', 'support-refresh'));
+        $this->get(route('crm.inbox.preview', [$otherConversation, $source]))->assertNotFound();
     }
 
     public function test_only_active_crm_staff_get_alerts_for_recently_imported_email(): void

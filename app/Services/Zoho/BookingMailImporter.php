@@ -14,6 +14,20 @@ final class BookingMailImporter
 {
     public function __construct(private ZohoClient $client, private InboxRouter $router) {}
 
+    public function content(string $accountId, string $folderId, string $messageId, ?string $refreshToken = null): string
+    {
+        $account = rawurlencode($accountId);
+        $folder = rawurlencode($folderId);
+        $message = rawurlencode($messageId);
+        $response = $this->client->request('mail', 'GET', "/api/accounts/$account/folders/$folder/messages/$message/content", refreshToken: $refreshToken);
+        $html = data_get($response, 'data.content');
+        if (! is_string($html)) {
+            throw new RuntimeException('Zoho Mail did not return the message body.');
+        }
+
+        return $html;
+    }
+
     public function sync(array $account, ?string $refreshToken = null): int
     {
         foreach (['account_id', 'folder_id', 'address'] as $key) {
@@ -23,7 +37,6 @@ final class BookingMailImporter
         }
         $count = 0;
         $accountId = rawurlencode($account['account_id']);
-        $folder = rawurlencode($account['folder_id']);
         for ($page = 0; $page < 100; $page++) {
             $rows = $this->client->request('mail', 'GET', "/api/accounts/$accountId/messages/view", [
                 'folderId' => $account['folder_id'],
@@ -43,11 +56,8 @@ final class BookingMailImporter
                 if (! ctype_digit($id) || $existing->has($providerId)) {
                     continue;
                 }
-                $body = $this->client->request('mail', 'GET', "/api/accounts/$accountId/folders/$folder/messages/$id/content", refreshToken: $refreshToken);
-                if (! is_string(data_get($body, 'data.content'))) {
-                    throw new RuntimeException('Zoho Mail did not return the message body.');
-                }
-                $conversation = DB::transaction(function () use ($row, $account, $providerId, $body, $prefix) {
+                $html = $this->content((string) $account['account_id'], (string) $account['folder_id'], $id, $refreshToken);
+                $conversation = DB::transaction(function () use ($row, $account, $providerId, $html, $prefix) {
                     $from = trim(html_entity_decode((string) ($row['fromAddress'] ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
                     if (preg_match('/<([^>]+)>/', $from, $match)) {
                         $from = $match[1];
@@ -61,7 +71,20 @@ final class BookingMailImporter
                     }
                     $timestamp = $row['receivedTime'] ?? $row['sentDateInGMT'] ?? null;
                     $at = is_numeric($timestamp) ? Carbon::createFromTimestampMs($timestamp) : now();
-                    $conversation->messages()->create(['channel' => 'email', 'direction' => 'inbound', 'status' => 'received', 'provider' => 'zoho_mail', 'provider_message_id' => $providerId, 'customer_id' => $customer?->id, 'from_address' => mb_substr($from, 0, 255), 'to_address' => $account['address'], 'subject' => mb_substr($row['subject'] ?? '(No subject)', 0, 255), 'body' => $this->plainText($body['data']['content']), 'sent_at' => $at, 'metadata' => ['zoho_message_id' => (string) $row['messageId'], 'mailbox' => $account['address']]]);
+                    $conversation->messages()->create([
+                        'channel' => 'email',
+                        'direction' => 'inbound',
+                        'status' => 'received',
+                        'provider' => 'zoho_mail',
+                        'provider_message_id' => $providerId,
+                        'customer_id' => $customer?->id,
+                        'from_address' => mb_substr($from, 0, 255),
+                        'to_address' => $account['address'],
+                        'subject' => mb_substr($row['subject'] ?? '(No subject)', 0, 255),
+                        'body' => $this->plainText($html),
+                        'sent_at' => $at,
+                        'metadata' => ['zoho_message_id' => (string) $row['messageId'], 'mailbox' => $account['address'], 'body_html' => $html],
+                    ]);
                     if (! $conversation->last_message_at || $at->greaterThanOrEqualTo($conversation->last_message_at)) {
                         $conversation->last_message_at = $at;
                         $conversation->status = 'open';

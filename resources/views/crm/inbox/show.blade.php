@@ -7,6 +7,10 @@
 <link rel="stylesheet" href="{{ asset('css/crm-inbox.css').'?v='.filemtime(public_path('css/crm-inbox.css')) }}">
 @endpush
 
+@push('scripts')
+<script defer src="{{ asset('js/karossy-crm-inbox-preview.js').'?v='.filemtime(public_path('js/karossy-crm-inbox-preview.js')) }}"></script>
+@endpush
+
 @section('content')
 @php
     $canReply = $conversation->provider === 'zoho_mail' && $replyTo && $mailbox;
@@ -63,6 +67,7 @@
                     $outbound = $message->direction === 'outbound';
                     $author = $message->sender?->name ?? $message->from_address ?? 'Unknown sender';
                     $time = ($message->sent_at ?? $message->created_at)->timezone(config('crm.timezone'));
+                    $inboundEmail = $message->channel === 'email' && $message->direction === 'inbound';
                     $formatted = $outbound && is_string($message->metadata['body_html'] ?? null)
                         ? \App\Support\EmailReplyMarkup::clean($message->metadata['body_html']) : '';
                 @endphp
@@ -80,10 +85,38 @@
                             @endif
                         </div>
                     </header>
-                    @if($formatted !== '')
+                    @if($inboundEmail && $message->provider === 'zoho_mail')
+                        <div class="inbox-email-preview" data-inbox-email-preview>
+                            <iframe title="{{ $message->subject ?: 'Email message' }}"
+                                src="{{ route('crm.inbox.preview', [$conversation, $message]) }}"
+                                sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+                                referrerpolicy="no-referrer" loading="lazy"></iframe>
+                            <button type="button" data-email-images hidden>Show remote images</button>
+                        </div>
+                    @elseif($formatted !== '')
                         <div class="inbox-message-body inbox-rich-text">{!! $formatted !!}</div>
                     @else
                         <div class="inbox-message-body inbox-plain-text">{{ $message->body }}</div>
+                    @endif
+                    @if($inboundEmail && $message->openActivities->isNotEmpty())
+                        <details class="inbox-email-opens">
+                            <summary>
+                                <i class="bi bi-eye" aria-hidden="true"></i>
+                                @if($message->openActivities->count() === 1)
+                                    Opened by {{ $message->openActivities->first()->actor?->name ?? 'Former staff member' }}
+                                @else
+                                    Opened by {{ $message->openActivities->count() }} staff members
+                                @endif
+                            </summary>
+                            <ul>
+                                @foreach($message->openActivities as $activity)
+                                    <li>
+                                        <strong>{{ $activity->actor?->name ?? 'Former staff member' }}</strong>
+                                        <time datetime="{{ $activity->occurred_at->toIso8601String() }}">{{ $activity->occurred_at->timezone(config('crm.timezone'))->format('M j, Y, g:i A') }}</time>
+                                    </li>
+                                @endforeach
+                            </ul>
+                        </details>
                     @endif
                 </article>
             @empty
