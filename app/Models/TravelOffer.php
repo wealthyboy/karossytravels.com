@@ -12,11 +12,12 @@ final class TravelOffer extends Model
 
     protected $guarded = [];
 
-    protected $hidden = ['provider_reference'];
+    protected $hidden = ['provider_reference', 'provider_payload'];
 
     protected function casts(): array
     {
         return [
+            'provider_payload' => 'encrypted:array',
             'itinerary' => 'array',
             'fare_summary' => 'array',
             'expires_at' => 'datetime',

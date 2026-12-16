@@ -11,10 +11,11 @@ final class CallCenterExtension extends Model
     use HasUuids;
 
     protected $guarded = [];
+    protected $hidden = ['sip_password'];
 
     protected function casts(): array
     {
-        return ['can_receive_calls' => 'boolean', 'settings' => 'array'];
+        return ['can_receive_calls' => 'boolean', 'settings' => 'array', 'sip_password' => 'encrypted'];
     }
 
     public function user(): BelongsTo { return $this->belongsTo(User::class); }

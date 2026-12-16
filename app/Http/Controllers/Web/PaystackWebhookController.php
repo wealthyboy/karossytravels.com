@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
+use App\Jobs\FulfillAmadeusMobilePayment;
+use App\Jobs\FulfillAmadeusWebPayment;
 use App\Mail\VisaApplicationConfirmation;
 use App\Models\CheckoutPaymentAttempt;
 use App\Models\VisaApplication;
@@ -107,20 +109,27 @@ final class PaystackWebhookController extends Controller
             return response()->json(['received' => true]);
         }
 
-        $attempt->update([
+        // A concurrent mobile poll may already have completed this payment.
+        $attempt->fill([
             'status' => 'paid',
             'verified_at' => $attempt->verified_at ?: now(),
             'gateway_response' => $gatewayData,
         ]);
+        CheckoutPaymentAttempt::query()->whereKey($attempt->id)->whereNull('order_id')->update($attempt->getDirty());
         $travelLogger->record($productType, 'payment_webhook', 'paystack', [
             'reference' => $attempt->reference,
         ], ['verified' => true], [
             'offer_id' => $offerId,
         ]);
 
-        // The browser callback completes the local development booking. Once
-        // this URL is publicly reachable, the same paid attempt is safely picked
-        // up by the callback without charging or creating a second PNR.
+        if (data_get($attempt->checkout_payload, 'amadeus_order')) {
+            if ($attempt->client_token_hash) {
+                FulfillAmadeusMobilePayment::dispatch($attempt->id);
+            } else {
+                FulfillAmadeusWebPayment::dispatch($attempt->id);
+            }
+        }
+
         return response()->json(['received' => true]);
     }
 }

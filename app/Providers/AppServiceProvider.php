@@ -29,6 +29,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->singleton(\App\Travel\Amadeus\SandboxClient::class, fn () => new \App\Travel\Amadeus\SandboxClient((array) config('amadeus')));
+        $this->app->singleton(\App\Travel\Amadeus\EnterpriseClient::class, fn () => new \App\Travel\Amadeus\EnterpriseClient((array) config('amadeus.production')));
         $this->app->singleton(TravelApiClient::class, fn (): TravelApiClient => new TravelApiClient(
             (array) config('services.travel.travel_api')
         ));
@@ -46,17 +48,25 @@ class AppServiceProvider extends ServiceProvider
         ));
 
         $this->app->bind(FlightProvider::class, function (): FlightProvider {
-            $provider = (string) config('services.travel.provider');
+            $provider = config('services.travel.flight_provider') ?: config('services.travel.provider');
+            if (request()->routeIs('api.v1.flights.search')) {
+                $provider = config('services.travel.mobile_flight_provider') ?: $provider;
+            }
 
             // Synthetic inventory exists only for local UI development. Failing
             // loudly in production is safer than presenting fabricated schedules
             // or prices to a customer when deployment configuration is incomplete.
-            if ($this->app->environment('production') && $provider === 'fake') {
+            if ($this->app->environment('production') && in_array($provider, ['fake', 'amadeus_sandbox'], true)) {
                 throw new \LogicException('The fake travel provider cannot be used in production.');
             }
 
             return match ($provider) {
                 'fake' => new FakeFlightProvider,
+                'amadeus_sandbox' => $this->app->makeWith(\App\Travel\Providers\AmadeusFlightProvider::class, [
+                    'client' => $this->app->make(\App\Travel\Amadeus\SandboxClient::class),
+                    'provider' => 'amadeus_sandbox',
+                ]),
+                'amadeus' => $this->app->make(\App\Travel\Providers\AmadeusFlightProvider::class),
                 'travel_api' => $this->app->make(TravelApiFlightProvider::class),
                 default => throw new \InvalidArgumentException('Unsupported travel integration configured.'),
             };
@@ -89,6 +99,15 @@ class AppServiceProvider extends ServiceProvider
         });
         RateLimiter::for('login', fn (Request $request) => Limit::perMinute(5)->by(strtolower((string) $request->input('email')).'|'.$request->ip()));
         RateLimiter::for('registration', fn (Request $request) => Limit::perMinute(3)->by($request->ip()));
+        RateLimiter::for('visitor-chat', fn (Request $request) => [
+            Limit::perMinute(60)->by('session:'.$request->session()->getId()),
+            Limit::perMinute(600)->by('ip:'.$request->ip()),
+        ]);
+        RateLimiter::for('visitor-chat-start', fn (Request $request) => [
+            Limit::perMinute(6)->by('session:'.$request->session()->getId()),
+            Limit::perMinute(60)->by('ip:'.$request->ip()),
+        ]);
+        RateLimiter::for('visitor-chat-send', fn (Request $request) => Limit::perMinute(30)->by($request->session()->getId()));
         Paginator::useBootstrapFive();
     }
 }

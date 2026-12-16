@@ -134,9 +134,70 @@ Route::middleware('guest')->group(function (): void {
     Route::get('/reset-password/{token}', [NewPasswordController::class, 'create'])->name('password.reset');
     Route::post('/reset-password', [NewPasswordController::class, 'store'])->middleware('throttle:5,1')->name('password.update');
 });
+Route::prefix('support/live-chat')->as('visitor-chat.')->middleware('throttle:visitor-chat')->group(function () {
+    $chat = \App\Http\Controllers\Web\VisitorChatController::class;
+    Route::get('/', [$chat, 'show'])->block(10, 10)->name('show');
+    Route::post('/', [$chat, 'start'])->middleware('throttle:visitor-chat-start')->block(10, 10)->name('start');
+    Route::post('/rooms/{room}/messages', [$chat, 'send'])->middleware('throttle:visitor-chat-send')->block(10, 10)->name('send');
+    Route::post('/rooms/{room}/close', [$chat, 'close'])->block(10, 10)->name('close');
+    Route::get('/files/{file}', [$chat, 'download'])->name('files');
+});
+
+// Customer chat API for signed-in accounts.
+Route::prefix('support/chat')->as('support.chat.')->middleware(['auth', 'throttle:120,1'])->group(function () {
+    $chat = \App\Http\Controllers\Crm\ChatController::class;
+    Route::get('/rooms', [$chat, 'index'])->name('index');
+    Route::post('/rooms', [$chat, 'store'])->middleware('throttle:10,1')->name('store');
+    Route::get('/rooms/{room}', [$chat, 'show'])->name('show');
+    Route::get('/rooms/{room}/messages', [$chat, 'messages'])->name('messages');
+    Route::post('/rooms/{room}/messages', [$chat, 'send'])->middleware('throttle:30,1')->name('send');
+    Route::post('/rooms/{room}/read', [$chat, 'read'])->name('read');
+    Route::get('/files/{file}', [$chat, 'download'])->name('files');
+});
+
 Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->middleware('auth')->name('logout');
 
 $registerCrmRoutes = function (bool $includeDashboard = true): void {
+    Route::get('/team', [\App\Http\Controllers\Crm\TeamController::class, 'index'])->middleware('permission:team.manage')->name('team.index');
+    Route::post('/presence', [\App\Http\Controllers\Crm\TeamController::class, 'heartbeat'])->middleware('permission:dashboard.view')->name('presence');
+    Route::resource('users', UserController::class)->only(['index', 'create', 'store'])->middleware('permission:team.manage');
+    Route::delete('/roles/bulk', [RoleController::class, 'bulkDestroy'])->middleware('permission:team.manage')->name('roles.bulk-destroy');
+    Route::delete('/permissions/bulk', [PermissionController::class, 'bulkDestroy'])->middleware('permission:team.manage')->name('permissions.bulk-destroy');
+    Route::resource('roles', RoleController::class)->except('show')->middleware('permission:team.manage');
+    Route::resource('permissions', PermissionController::class)->except('show')->middleware('permission:team.manage');
+    Route::get('/tasks', [\App\Http\Controllers\Crm\TaskController::class, 'index'])->middleware('permission:dashboard.view')->name('tasks.index');
+    Route::post('/tasks', [\App\Http\Controllers\Crm\TaskController::class, 'store'])->middleware('permission:customers.manage')->name('tasks.store');
+    Route::put('/tasks/{task}', [\App\Http\Controllers\Crm\TaskController::class, 'update'])->middleware('permission:dashboard.view')->name('tasks.update');
+
+    // CRM function endpoints; public website views and booking UI are unchanged.
+    Route::prefix('functions')->as('functions.')->middleware(\App\Http\Middleware\RequireActiveCrmStaff::class)->group(function () {
+        $chat = \App\Http\Controllers\Crm\ChatController::class;
+        Route::middleware('permission:dashboard.view')->group(function () use ($chat) {
+            Route::get('/chat/presence', [$chat, 'presence'])->name('chat.presence');
+            Route::get('/chat/rooms', [$chat, 'index'])->name('chat.index');
+            Route::post('/chat/rooms', [$chat, 'store'])->middleware('throttle:30,1')->name('chat.store');
+            Route::get('/chat/rooms/{room}', [$chat, 'show'])->name('chat.show');
+            Route::get('/chat/rooms/{room}/messages', [$chat, 'messages'])->name('chat.messages');
+            Route::post('/chat/rooms/{room}/messages', [$chat, 'send'])->middleware('throttle:60,1')->name('chat.send');
+            Route::post('/chat/rooms/{room}/read', [$chat, 'read'])->name('chat.read');
+            Route::post('/chat/rooms/{room}/members', [$chat, 'members'])->name('chat.members');
+            Route::put('/chat/rooms/{room}/assignment', [$chat, 'assign'])->name('chat.assign');
+            Route::patch('/chat/rooms/{room}', [$chat, 'update'])->name('chat.update');
+            Route::get('/chat/files/{file}', [$chat, 'download'])->name('chat.files');
+        });
+        Route::get('/currencies', [\App\Http\Controllers\Crm\CurrencyController::class, 'index'])->middleware('permission:offers.manage')->name('currencies.index');
+        Route::put('/currencies', [\App\Http\Controllers\Crm\CurrencyController::class, 'update'])->middleware('permission:offers.manage')->name('currencies.update');
+        Route::get('/pricing', [\App\Http\Controllers\Crm\PricingController::class, 'index'])->middleware('permission:offers.manage')->name('pricing.index');
+        Route::put('/pricing/{product}', [\App\Http\Controllers\Crm\PricingController::class, 'update'])->whereIn('product', ['airline', 'hotel'])->middleware('permission:offers.manage')->name('pricing.update');
+        Route::get('/supplier-tickets', [\App\Http\Controllers\Crm\TicketRecordController::class, 'supplierTickets'])->middleware('permission:bookings.view')->name('supplier-tickets');
+        Route::resource('ticket-records', \App\Http\Controllers\Crm\TicketRecordController::class)->except(['create', 'edit'])->parameters(['ticket-records' => 'ticketRecord'])->middleware('permission:bookings.manage');
+        Route::resource('campaigns', \App\Http\Controllers\Crm\CampaignController::class)->except(['create', 'edit'])->middleware('permission:marketing.manage');
+        Route::post('/campaigns/{campaign}/sync', [\App\Http\Controllers\Crm\CampaignController::class, 'sync'])->middleware(['permission:marketing.manage', 'throttle:5,1'])->name('campaigns.sync');
+        Route::get('/integrations', function () {
+            return response()->json(['zoho_region' => config('zoho.region'), 'mailboxes' => collect(config('zoho.mail.accounts'))->map(fn ($account) => ['address' => $account['address'] ?? null]), 'mail_configured' => (bool) (config('zoho.client_id') && config('zoho.client_secret') && config('zoho.mail.refresh_token') && config('zoho.mail.accounts')), 'campaigns_configured' => (bool) (config('zoho.client_id') && config('zoho.client_secret') && config('zoho.campaigns.refresh_token'))]);
+        })->middleware('permission:team.manage')->name('integrations');
+    });
+
     if ($includeDashboard) {
         Route::get('/', CrmDashboardController::class)->middleware('permission:dashboard.view')->name('dashboard');
     }
@@ -145,9 +206,14 @@ $registerCrmRoutes = function (bool $includeDashboard = true): void {
     Route::get('/bookings', [CrmBookingController::class, 'index'])->middleware('permission:bookings.view')->name('bookings.index');
     Route::get('/bookings/{booking}', [CrmBookingController::class, 'show'])->middleware('permission:bookings.view')->name('bookings.show');
     Route::put('/bookings/{booking}/assignment', [CrmBookingController::class, 'assign'])->middleware('permission:bookings.manage')->name('bookings.assign');
+    Route::post('/calls/phone-heartbeat', [CrmCallCenterController::class, 'phoneHeartbeat'])->middleware('permission:dashboard.view')->name('calls.phone-heartbeat');
+    Route::post('/calls/decline', [CrmCallCenterController::class, 'declineCaller'])->middleware('permission:dashboard.view')->name('calls.decline');
+    Route::get('/calls/transfer-agents', [CrmCallCenterController::class, 'transferAgents'])->middleware('permission:dashboard.view')->name('calls.transfer-agents');
     Route::get('/calls', [CrmCallCenterController::class, 'index'])->middleware('permission:dashboard.view')->name('calls.index');
     Route::put('/calls/availability', [CrmCallCenterController::class, 'updateStatus'])->middleware('permission:dashboard.view')->name('calls.availability');
+    Route::put('/calls/departments/{queue}', [CrmCallCenterController::class, 'updateDepartment'])->middleware('permission:team.manage')->name('calls.departments.update');
     Route::post('/calls/log', [CrmCallCenterController::class, 'store'])->middleware('permission:dashboard.view')->name('calls.store');
+    Route::get('/chat', [\App\Http\Controllers\Crm\ChatController::class, 'workspace'])->middleware([\App\Http\Middleware\RequireActiveCrmStaff::class, 'permission:dashboard.view'])->name('chat.index');
     Route::get('/inbox', [CrmInboxController::class, 'index'])->middleware('permission:dashboard.view')->name('inbox.index');
     Route::get('/travel/flights', [CrmTravelDeskController::class, 'flights'])->middleware('permission:bookings.view')->name('travel.flights.index');
     Route::post('/travel/flights/search', [CrmTravelDeskController::class, 'searchFlights'])->middleware(['permission:bookings.view', 'throttle:30,1'])->name('travel.flights.search');
@@ -179,9 +245,9 @@ if ($crmDomain = config('crm.domain')) {
 
 Route::post('/currency', function (Request $request) {
     $supported = array_map('strtoupper', config('travel.currency.supported', ['NGN', 'USD']));
-    $validated = $request->validate(['currency' => ['required', Rule::in($supported)]]);
+    $validated = $request->validate(['currency' => ['required', Rule::in([...$supported, 'AUTO'])]]);
     $request->session()->put('display_currency', $validated['currency']);
-    if ($request->user()) {
+    if ($validated['currency'] !== 'AUTO' && $request->user()) {
         $request->user()->forceFill(['currency_code' => $validated['currency']])->save();
     }
 

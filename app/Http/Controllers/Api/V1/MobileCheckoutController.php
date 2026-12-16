@@ -12,6 +12,7 @@ use App\Models\TravelOffer;
 use App\Payments\PaystackService;
 use App\Support\PhoneCountryCodes;
 use App\Travel\AirOrderService;
+use App\Travel\Amadeus\FlightOrderRequestBuilder;
 use App\Travel\CheckoutCustomerResolver;
 use App\Travel\Exceptions\BookingCreationException;
 use App\Travel\FlightRevalidationService;
@@ -56,7 +57,24 @@ final class MobileCheckoutController extends Controller
             $phone = PhoneCountryCodes::normalize($data['contact']['phone_code'], $data['contact']['phone']);
 
             if (($data['payment_method'] ?? 'online') === 'hold') {
-                return $this->holdFlight($request, $offer->fresh()->load('flightSearch'), $data, $primary, $phone, $currency, $rates, $orders, $customerResolver);
+                return $this->holdFlight($request, $offer->fresh()->load('flightSearch'), $data, $primary, $phone, $presentation['price'], $rates, $orders, $customerResolver);
+            }
+
+            if ($offer->provider === 'amadeus_sandbox') {
+                return response()->json(['message' => 'Online payment is disabled for sandbox offers.', 'error_code' => 'SANDBOX_PAYMENT_DISABLED'], 422);
+            }
+
+            $amadeusOrder = [];
+            if ($offer->provider === 'amadeus') {
+                if (! config('amadeus.production.sales_enabled')) {
+                    return response()->json(['message' => 'Online payment is currently unavailable for this supplier.', 'error_code' => 'SUPPLIER_PAYMENT_UNAVAILABLE'], 422);
+                }
+                if (! isset($data['expected_total_minor'])) {
+                    return response()->json(['message' => 'Confirm the validated fare total before payment.', 'error_code' => 'FARE_TOTAL_REQUIRED'], 422);
+                }
+                $amadeusOrder = app(FlightOrderRequestBuilder::class)->checkoutPayload(
+                    $offer, $data['travellers'], [...$data['contact'], 'phone' => $phone],
+                );
             }
 
             return $this->initialize($request, $paystack, $currency, $amount, strtolower($data['contact']['email']), [
@@ -64,6 +82,7 @@ final class MobileCheckoutController extends Controller
                 'checkout_payload' => [
                     'travellers' => $data['travellers'],
                     'customer' => [...$primary, 'email' => strtolower($data['contact']['email']), 'phone' => $phone],
+                    ...$amadeusOrder,
                 ],
                 'booking_type' => 'flight',
             ], $presentation);
@@ -74,8 +93,21 @@ final class MobileCheckoutController extends Controller
         }
     }
 
-    private function holdFlight(Request $request, TravelOffer $offer, array $data, array $primary, string $phone, string $currency, ExchangeRateService $rates, AirOrderService $orders, CheckoutCustomerResolver $customerResolver): JsonResponse
+    private function holdFlight(Request $request, TravelOffer $offer, array $data, array $primary, string $phone, array $price, ExchangeRateService $rates, AirOrderService $orders, CheckoutCustomerResolver $customerResolver): JsonResponse
     {
+        $currency = $price['currency'];
+        if (in_array($offer->provider, ['amadeus', 'amadeus_sandbox'], true)) {
+            abort_unless(BookingHoldSetting::current()->enabled, 422, 'Book on hold is unavailable.');
+            $contact = ['email' => strtolower($data['contact']['email']), 'phone' => $phone];
+            $customer = $customerResolver->transientCustomer($primary, $contact);
+            $order = app(\App\Travel\LocalFlightHoldService::class)->create($offer, $customer, $data['travellers'], $contact, $request->user()?->id, $price);
+
+            return ApiResponse::success($request, ['status' => 'pending_payment', 'reference' => $order->reference,
+                'order_id' => $order->id, 'booking_type' => 'flight', 'provider_locator' => null, 'seat_reserved' => false,
+                'payment_url' => null, 'payment_due_at' => null,
+                'price' => ['currency' => $order->currency, 'total_minor' => $order->total_minor],
+                'message' => 'Request saved. No seat is reserved; fare and availability must be checked again before payment.'], status: 201);
+        }
         $settings = BookingHoldSetting::current();
         $departure = $offer->flightSearch?->departure_date;
 
@@ -201,36 +233,15 @@ final class MobileCheckoutController extends Controller
         }
 
         try {
-            $verified = $paystack->verify($attempt->reference);
+            $verified = $attempt->gateway_response ?: $paystack->verify($attempt->reference);
             if (data_get($verified, 'status') !== 'success') {
                 return ApiResponse::success($request, ['status' => 'pending', 'reference' => $attempt->reference]);
             }
-            $matches = (int) data_get($verified, 'amount') === $attempt->amount_minor
-                && strtoupper((string) data_get($verified, 'currency')) === $attempt->currency
-                && (string) data_get($verified, 'reference') === $attempt->reference;
-            if (! $matches) {
-                throw new \RuntimeException('Payment details do not match the booking total.');
-            }
-            $attempt->update(['status' => 'paid', 'verified_at' => now(), 'gateway_response' => $verified]);
-            $claimed = CheckoutPaymentAttempt::whereKey($attempt->id)->whereNull('reservation_attempted_at')->update(['reservation_attempted_at' => now()]);
-            if ($claimed === 1) {
-                try {
-                    $checkout->complete($attempt->fresh(), $verified);
-                } catch (Throwable $exception) {
-                    report($exception);
-                    $attempt->update([
-                        'status' => 'paid',
-                        'failure_stage' => $exception instanceof BookingCreationException ? $exception->stage : 'internal',
-                        'failure_message' => str($exception->getMessage())->limit(5000)->toString(),
-                    ]);
-
-                    return ApiResponse::success($request, $this->failed(
-                        $attempt->fresh(),
-                        $exception instanceof BookingCreationException ? $exception->publicMessage : null,
-                    ));
-                }
-            }
+            $checkout->fulfillVerified($attempt, $verified);
             $attempt->refresh();
+            if ($attempt->failure_stage) {
+                return ApiResponse::success($request, $this->failed($attempt));
+            }
 
             return ApiResponse::success($request, $attempt->order_id ? $this->completed($attempt) : ['status' => 'processing', 'reference' => $attempt->reference]);
         } catch (Throwable $exception) {
@@ -240,13 +251,13 @@ final class MobileCheckoutController extends Controller
         }
     }
 
-    private function failed(CheckoutPaymentAttempt $attempt, ?string $message = null): array
+    private function failed(CheckoutPaymentAttempt $attempt): array
     {
         return [
             'status' => 'failed',
             'reference' => $attempt->reference,
             'payment_confirmed' => true,
-            'message' => $message ?: 'Your payment was received, but Karossy could not confirm the booking. Do not pay again; keep this reference and contact support.',
+            'message' => 'Your payment was received, but Karossy could not confirm the booking. Do not pay again; keep this reference and contact support.',
         ];
     }
 
@@ -274,11 +285,19 @@ final class MobileCheckoutController extends Controller
 
     private function completed(CheckoutPaymentAttempt $attempt): array
     {
-        $order = $attempt->order()->with('bookings')->firstOrFail();
+        $order = $attempt->order()->with('bookings.tickets')->firstOrFail();
         $booking = $order->bookings->first();
+        $tickets = $booking?->tickets->where('status', 'issued')->values();
 
         return ['status' => 'completed', 'reference' => $order->reference, 'order_id' => $order->id,
             'booking_type' => $booking?->product_type, 'provider_locator' => $booking?->provider_locator,
+            ...($booking?->product_type === 'flight' ? [
+                'ticket_status' => $tickets->isNotEmpty() ? 'issued' : 'pending',
+                'tickets' => $tickets->map(fn ($ticket) => [
+                    'number' => $ticket->ticket_number, 'passenger_reference' => $ticket->passenger_reference,
+                    'issued_at' => $ticket->issued_at?->toIso8601String(),
+                ])->all(),
+            ] : []),
             'price' => ['currency' => $order->currency, 'total_minor' => $order->total_minor]];
     }
 
@@ -310,6 +329,7 @@ final class MobileCheckoutController extends Controller
             'travellers' => ['required', 'array', 'min:1', 'max:9'], 'travellers.*.type' => ['required', Rule::in(['ADT', 'CNN', 'INF'])],
             'travellers.*.title' => ['required', Rule::in(['Mr', 'Mrs', 'Ms', 'Miss', 'Dr'])],
             'travellers.*.first_name' => ['required', 'string', 'max:80'], 'travellers.*.last_name' => ['required', 'string', 'max:80'],
+            'travellers.*.middle_name' => ['nullable', 'string', 'max:80'],
             'travellers.*.date_of_birth' => ['required', 'date', 'before:today'], 'travellers.*.gender' => ['required', Rule::in(['male', 'female', 'unspecified'])],
             'travellers.*.nationality' => ['required', 'size:2'], 'travellers.*.passport_number' => ['required', 'alpha_num', 'min:5', 'max:30'],
             'travellers.*.passport_country' => ['required', 'size:2'], 'travellers.*.passport_expiry' => ['required', 'date', 'after:today'],

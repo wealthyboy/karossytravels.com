@@ -1,0 +1,8 @@
+[Unit]
+Description=Refresh CRM call routing every five seconds
+[Timer]
+OnBootSec=15
+OnUnitInactiveSec=5
+Unit=karossy-queue-sync.service
+[Install]
+WantedBy=timers.target

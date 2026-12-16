@@ -7,13 +7,15 @@
     <title>@yield('title', 'CRM') · Karossy Travels</title>
     <link rel="icon" type="image/png" href="{{ asset('favicon.png') }}">
     @vite(['resources/css/app.css', 'resources/css/crm.css', 'resources/css/crm-calls.css', 'resources/css/crm-customer.css', 'resources/css/crm-operations.css', 'resources/css/crm-travel.css', 'resources/css/crm-flight-quote.css', 'resources/js/app.js'])
+    <link rel="stylesheet" href="{{ asset('css/crm-actions.css').'?v='.filemtime(public_path('css/crm-actions.css')) }}">
 </head>
 <body class="crm-body">
 @php
     $route = request()->route()?->getName() ?? '';
     $workspace = request()->route('module');
-    $permissions = auth()->user()?->roles()->with('permissions:id,name')->get()
-        ->pluck('permissions')->flatten()->pluck('name')->flip() ?? collect();
+    $roles = auth()->user()->roles()->with('permissions:id,name')->get();
+    $isOwner = $roles->contains('name', 'super-admin');
+    $permissions = $roles->pluck('permissions')->flatten()->pluck('name')->flip();
     $context = [
         'type' => request()->query('type') ?? request()->route('addon')?->type ?? request()->route('serviceEnquiry')?->type,
         'product' => request()->route('product') ?? request()->route('travelLog')?->product_type,
@@ -39,6 +41,7 @@
             ['label' => 'Activities', 'icon' => 'bi-check2-square', 'module' => 'activities'],
         ]],
         ['id' => 'communications', 'label' => 'Communications', 'icon' => 'bi-chat-dots', 'items' => [
+            ['label' => 'Team chat', 'icon' => 'bi-chat-square-text', 'route' => 'crm.chat.index', 'active' => 'crm.chat.*'],
             ['label' => 'Inbox', 'icon' => 'bi-inboxes', 'route' => 'crm.inbox.index'],
             ['label' => 'Calls', 'icon' => 'bi-telephone', 'route' => 'crm.calls.index'],
             ['label' => 'Notifications', 'icon' => 'bi-bell', 'module' => 'notifications'],
@@ -48,6 +51,11 @@
             ['label' => 'Analytics', 'icon' => 'bi-graph-up-arrow', 'module' => 'analytics'],
         ]],
         ['id' => 'people-system', 'label' => 'People & System', 'icon' => 'bi-gear', 'items' => [
+            ['label' => 'Team activity', 'icon' => 'bi-people', 'route' => 'crm.team.index', 'active' => 'crm.team.*', 'permission' => 'team.manage'],
+            ['label' => 'Staff users', 'icon' => 'bi-people', 'route' => 'crm.users.index', 'active' => 'crm.users.*', 'permission' => 'team.manage'],
+            ['label' => 'Roles', 'icon' => 'bi-shield', 'route' => 'crm.roles.index', 'active' => 'crm.roles.*', 'permission' => 'team.manage'],
+            ['label' => 'Permissions', 'icon' => 'bi-lock', 'route' => 'crm.permissions.index', 'active' => 'crm.permissions.*', 'permission' => 'team.manage'],
+            ['label' => 'Tasks', 'icon' => 'bi-check2-square', 'route' => 'crm.tasks.index', 'active' => 'crm.tasks.*'],
             ['label' => 'HR', 'icon' => 'bi-person-workspace', 'module' => 'hr'],
             ['label' => 'Settings', 'icon' => 'bi-sliders', 'module' => 'settings'],
         ]],
@@ -59,18 +67,18 @@
         <div class="crm-workspace-pill"><span class="crm-pulse"></span><span><small>Active workspace</small><strong>Karossy Operations</strong></span><i class="bi bi-chevron-down"></i></div>
         <nav class="crm-nav" aria-label="CRM navigation">
             <span class="crm-nav-label">Workspace</span>
-            @if($permissions->has('dashboard.view'))
+            @if($isOwner || $permissions->has('dashboard.view'))
                 <a class="{{ $route === 'crm.dashboard' ? 'is-active' : '' }}" href="{{ route('crm.dashboard') }}"><i class="bi bi-grid-1x2"></i><span>Overview</span></a>
             @endif
             @foreach($navigationGroups as $group)
                 @php
-                    $items = collect($group['items'])->filter(fn ($item) => $permissions->has($item['permission'] ?? 'dashboard.view'));
+                    $items = collect($group['items'])->filter(fn ($item) => $isOwner || $permissions->has($item['permission'] ?? 'dashboard.view'));
                     $groupActive = $items->contains($isActive);
                     $panelId = 'crm-nav-'.$group['id'];
                 @endphp
                 @continue($items->isEmpty())
                 <section class="crm-nav-group {{ $groupActive ? 'is-open' : '' }}" data-crm-nav-group>
-                    <button type="button" class="crm-nav-group-toggle" data-crm-nav-toggle aria-controls="{{ $panelId }}" aria-expanded="{{ $groupActive ? 'true' : 'false' }}"><i class="bi {{ $group['icon'] }}"></i><span>{{ $group['label'] }}</span><i class="bi bi-chevron-down crm-nav-chevron"></i></button>
+                    <button type="button" class="crm-nav-group-toggle" data-crm-nav-toggle aria-controls="{{ $panelId }}" aria-expanded="{{ $groupActive ? 'true' : 'false' }}"><i class="bi {{ $group['icon'] }}"></i><span>{{ $group['label'] }}</span>@if($group['id'] === 'communications')<small class="badge text-bg-primary" data-crm-chat-count hidden></small>@endif<i class="bi bi-chevron-down crm-nav-chevron"></i></button>
                     <div class="crm-nav-group-panel" id="{{ $panelId }}" @unless($groupActive) inert @endunless>
                         <div class="crm-nav-group-items">
                             @foreach($items as $item)
@@ -82,14 +90,14 @@
                 </section>
             @endforeach
         </nav>
-        <div class="crm-sidebar-footer"><div class="crm-avatar">{{ strtoupper(substr(auth()->user()?->name ?? 'A', 0, 1)) }}</div><div><strong>{{ auth()->user()?->name ?? 'Administrator' }}</strong><small>{{ auth()->user()?->isOwner() ? 'Owner access' : 'Team member' }}</small></div><form action="{{ route('logout') }}" method="post">@csrf<button title="Sign out" aria-label="Sign out"><i class="bi bi-box-arrow-right"></i></button></form></div>
+        <div class="crm-sidebar-footer"><div class="crm-avatar">{{ strtoupper(substr(auth()->user()?->name ?? 'A', 0, 1)) }}</div><div><strong>{{ auth()->user()?->name ?? 'Administrator' }}</strong><small>{{ $isOwner ? 'Owner access' : 'Team member' }}</small></div><form action="{{ route('logout') }}" method="post">@csrf<button title="Sign out" aria-label="Sign out"><i class="bi bi-box-arrow-right"></i></button></form></div>
     </aside>
     <main class="crm-main">
         <header class="crm-topbar"><button class="crm-menu-button" type="button" data-crm-menu aria-label="Toggle menu"><i class="bi bi-list"></i></button><h2 class="crm-topbar-title">@yield('topbar-title', $__env->yieldContent('title', 'Travel CRM'))</h2><div class="crm-search"><i class="bi bi-search"></i><input type="search" placeholder="Search here…" aria-label="Search CRM"><kbd>⌘ K</kbd></div><div class="crm-topbar-actions">
             @if(request()->is('travel/*', 'crm/travel/*'))
                 @include('layouts.partials.display-currency')
             @endif
-            <button class="crm-topbar-utility" type="button" aria-label="Apps"><i class="bi bi-grid-3x3-gap"></i></button><button class="crm-icon-button" type="button" aria-label="Notifications"><i class="bi bi-bell"></i><span></span></button><button class="crm-topbar-utility" type="button" aria-label="Help"><i class="bi bi-question-circle"></i></button><a class="crm-public-link" href="{{ route('home') }}" title="Open website"><i class="bi bi-box-arrow-up-right"></i><span>Website</span></a></div></header>
+            <button class="crm-topbar-utility" type="button" aria-label="Apps"><i class="bi bi-grid-3x3-gap"></i></button><button class="crm-icon-button" type="button" aria-label="Notifications"><i class="bi bi-bell"></i><span></span></button><button class="crm-topbar-utility" type="button" aria-label="Help"><i class="bi bi-question-circle"></i></button><a class="crm-public-link" target="_blank" rel="noopener" href="{{ route('home') }}" title="Open website"><i class="bi bi-box-arrow-up-right"></i><span>Website</span></a></div></header>
         <div class="crm-content">
             @if(session('success'))<div class="crm-alert crm-alert-success"><i class="bi bi-check-circle-fill"></i>{{ session('success') }}</div>@endif
             @if(session('error'))<div class="crm-alert crm-alert-error"><i class="bi bi-exclamation-circle-fill"></i>{{ session('error') }}</div>@endif
@@ -114,5 +122,27 @@
     });
 </script>
 @stack('scripts')
+@include('crm.partials-persistent-phone')
+<script>
+(() => {
+    if (window.karossyWorkspaceFrame) return;
+    let lastActivity = Date.now();
+    ['pointerdown','keydown','scroll','touchstart'].forEach(event => window.addEventListener(event, () => { lastActivity = Date.now(); }, {passive:true}));
+    async function heartbeat() {
+        try {
+            const response = await fetch(@json(route('crm.presence')), {method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':@json(csrf_token())}, body:JSON.stringify({active:document.visibilityState === 'visible' && Date.now()-lastActivity<300000})});
+            if (!response.ok) return;
+            const count = Number(response.headers.get('X-CRM-Open-Chats')) || 0;
+            const badge = document.querySelector('[data-crm-chat-count]');
+            if (badge) {
+                badge.textContent = String(count);
+                badge.setAttribute('aria-label', count + ' assigned customer chats');
+                badge.hidden = count === 0;
+            }
+        } catch (_) {}
+    }
+    heartbeat(); setInterval(heartbeat,30000);
+})();
+</script>
 </body>
 </html>

@@ -51,7 +51,31 @@
             </div>
             <div class="public-header-actions">
                 @php($activeCurrencyMeta = \App\Support\CurrencyMetadata::for($displayCurrency))
-                <div class="dropdown"><button class="public-header-action public-currency" type="button" data-bs-toggle="dropdown" aria-expanded="false"><span class="public-currency-flag" aria-hidden="true">{{ $activeCurrencyMeta['flag'] }}</span><span>{{ $displayCurrency }}</span><i class="bi bi-chevron-down public-action-chevron"></i></button><div class="dropdown-menu dropdown-menu-end currency-switcher-menu p-2">@foreach($supportedCurrencies as $currencyCode)@php($currencyMeta = \App\Support\CurrencyMetadata::for($currencyCode))<form method="POST" action="{{ route('currency.update') }}">@csrf<input type="hidden" name="currency" value="{{ $currencyCode }}"><button class="dropdown-item currency-switcher-option {{ $displayCurrency === $currencyCode ? 'active' : '' }}" type="submit"><span>{{ $currencyMeta['flag'] }}</span><span><strong>{{ $currencyCode }}</strong><small>{{ $currencyMeta['country'] }}</small></span>@if($displayCurrency === $currencyCode)<i class="bi bi-check2"></i>@endif</button></form>@endforeach</div></div>
+                <div class="dropdown">
+                    <button class="public-header-action public-currency" type="button" data-bs-toggle="dropdown" aria-expanded="false"><span class="public-currency-flag" aria-hidden="true">{{ $activeCurrencyMeta['flag'] }}</span><span>{{ $displayCurrency }}</span><i class="bi bi-chevron-down public-action-chevron"></i></button>
+                    <div class="dropdown-menu dropdown-menu-end currency-switcher-menu p-2">
+                        <form method="POST" action="{{ route('currency.update') }}">
+                            @csrf
+                            <input type="hidden" name="currency" value="AUTO">
+                            <button class="dropdown-item currency-switcher-option" type="submit">
+                                <span aria-hidden="true"><i class="bi bi-globe2"></i></span>
+                                <span><strong>Automatic</strong><small>Use my location</small></span>
+                            </button>
+                        </form>
+                        @foreach($supportedCurrencies as $currencyCode)
+                            @php($currencyMeta = \App\Support\CurrencyMetadata::for($currencyCode))
+                            <form method="POST" action="{{ route('currency.update') }}">
+                                @csrf
+                                <input type="hidden" name="currency" value="{{ $currencyCode }}">
+                                <button class="dropdown-item currency-switcher-option {{ $displayCurrency === $currencyCode ? 'active' : '' }}" type="submit">
+                                    <span>{{ $currencyMeta['flag'] }}</span><span><strong>{{ $currencyCode }}</strong><small>{{ $currencyMeta['country'] }}</small></span>
+                                    @if($displayCurrency === $currencyCode)<i class="bi bi-check2"></i>@endif
+                                </button>
+                            </form>
+                        @endforeach
+                        <a class="dropdown-item small" href="https://db-ip.com">IP geolocation by DB-IP</a>
+                    </div>
+                </div>
                 @auth
                     <a class="public-header-action" href="{{ route('account.bookings.index') }}"><i class="bi bi-person-circle"></i><span>Account</span></a>
                 @else
@@ -135,6 +159,8 @@
 @if($whatsappUrl)
     <a class="public-whatsapp-float" href="{{ $whatsappUrl }}" target="_blank" rel="noopener noreferrer" aria-label="Chat with Karossy Travels on WhatsApp" title="Chat with us on WhatsApp"><i class="bi bi-whatsapp"></i></a>
 @endif
+@include('partials.visitor-chat')
+@include('partials.cookie-preferences')
 <footer class="public-footer">
     <div class="container public-container">
         <div class="public-footer-grid">
@@ -148,7 +174,7 @@
             <div><h2>Support</h2><nav><a href="{{ route('help-centre') }}">Help centre</a><a href="{{ route('contact') }}">Contact us</a><a href="{{ route('manage-booking.index') }}">Manage booking</a>@auth<a href="{{ route('account.bookings.index') }}">My bookings</a>@endauth<a href="{{ route('cancellation-support') }}">Cancellation support</a></nav></div>
             <div><h2>Company</h2><nav><a href="{{ route('about') }}">About Karossy</a><a href="{{ route('business-travel') }}">Business travel</a><a href="{{ route('partners') }}">Partner with us</a><a href="{{ route('study-program') }}#study-enquiry">Study abroad</a><a href="{{ route('careers') }}">Careers</a></nav></div>
         </div>
-        <div class="public-footer-bottom"><span>© {{ date('Y') }} Karossy Travels and Tours Limited. All rights reserved.</span><span>IATA certified · Travel better. Travel confidently.</span></div>
+        <div class="public-footer-bottom"><span>© {{ date('Y') }} Karossy Travels and Tours Limited. All rights reserved.</span><button type="button" class="public-footer-cookies" data-cookie-settings>Cookie preferences</button><span>IATA certified · Travel better. Travel confidently.</span></div>
     </div>
 </footer>
 @stack('scripts')

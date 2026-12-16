@@ -20,6 +20,23 @@ test('compact logos use the scalable symbol instead of a tiny full wordmark', ()
     assert.ok(html.includes('https://pics.avs.io/160/160/ET.png'));
 });
 
+test('United Nigeria and Ibom Air use bundled logos in the comparison and result cards', () => {
+    const carriers = [
+        ['UN', 'United Nigeria Airlines', 'united-nigeria.png'],
+        ['QI', 'Ibom Air', 'ibom-air.png'],
+    ];
+    for (const [code, name, filename] of carriers) {
+        const path = `/images/airlines/${filename}`;
+        for (const compact of [true, false]) {
+            const html = airlineLogoMarkup(code, name, compact);
+            assert.ok(html.includes(`src="${path}"`));
+            assert.ok(html.includes(`alt="${name} logo"`));
+        }
+        const logo = readFileSync(new URL(`../../public${path}`, import.meta.url));
+        assert.equal(logo.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
+    }
+});
+
 test('invalid airline codes never become an image URL and airline names are escaped', () => {
     assert.ok(!airlineLogoMarkup('../QR', 'Unknown').includes('<img'));
     assert.ok(airlineLogoMarkup('', '').includes('is-missing'));
@@ -56,7 +73,7 @@ test('airline filters show names without logos or a reserved logo column', () =>
     const markup = source.match(/<label class="flight-filter-check flight-airline-filter-check">.*?<\/label>/)?.[0];
     assert.ok(markup);
     assert.ok(markup.includes('name="airlines"'));
-    assert.ok(markup.includes('escapeHtml(airlineNames[item.code] || item.code)'));
+    assert.ok(markup.includes('escapeHtml(airlineName(item.code))'));
     assert.ok(markup.includes('money(item.from, currency)'));
     assert.ok(!markup.includes('airlineLogoMarkup'));
     assert.ok(!markup.includes('<img'));
@@ -78,7 +95,7 @@ test('flight cards keep airline names and logos side by side at every breakpoint
         assert.match(declarations, /flex-direction: row;/);
         assert.doesNotMatch(declarations, /flex-direction: column;/);
     }
-    assert.match(css, /\.flight-compact-card \.flight-card-airline strong \{[^}]*text-overflow: ellipsis;[^}]*white-space: nowrap;/);
+    assert.doesNotMatch(css, /\.flight-compact-card \.flight-card-airline strong \{[^}]*(text-overflow: ellipsis|white-space: nowrap);/);
     assert.match(css, /\.flight-compact-main \{[^}]*grid-template-columns: 11\.5rem /);
 });
 

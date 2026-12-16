@@ -7,6 +7,9 @@ return [
         'phone' => env('TRAVEL_SUPPORT_PHONE'),
         'whatsapp' => env('TRAVEL_WHATSAPP_PHONE', env('TRAVEL_SUPPORT_PHONE')),
     ],
+    'charter' => [
+        'email' => 'info@karossytravels.com',
+    ],
     'features' => [
         'flights' => true,
         'hotels' => false,
@@ -48,9 +51,8 @@ return [
         'fallback_usd_rates' => [
             'NGN' => (float) env('USD_NGN_FALLBACK_RATE', 1600),
         ],
-        // Production enables this explicitly. Nigeria resolves to NGN; every other
-        // country (and a failed lookup) resolves to the safe USD fallback.
-        'geo_lookup_enabled' => (bool) env('GEOIP_LOOKUP_ENABLED', false),
+        // Use the IP lookup on production requests without an edge country code.
+        'geo_lookup_enabled' => (bool) env('GEOIP_LOOKUP_ENABLED', env('APP_ENV') === 'production'),
         'geo_url' => env('GEOIP_URL', 'https://ipapi.co/{ip}/json/'),
         'local_country' => env('LOCAL_COUNTRY_CODE', 'NG'),
     ],

@@ -1,0 +1,6 @@
+[Unit]
+Description=Synchronise CRM staff availability to Asterisk queue
+After=asterisk.service mysql.service
+[Service]
+Type=oneshot
+ExecStart=/bin/sh /home/forge/karossytravels.online/deploy/asterisk/sync-crm-queue.sh

@@ -6,12 +6,14 @@ use App\Mail\BookingConfirmation;
 use App\Mail\PaymentReceipt;
 use App\Models\AnalyticsEvent;
 use App\Models\Addon;
+use App\Models\CheckoutPaymentAttempt;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\TravelOffer;
 use App\Models\User;
 use App\Travel\TravelApi\TravelApiClient;
 use App\Travel\Exceptions\BookingCreationException;
+use App\Travel\Amadeus\EnterpriseClient;
 use App\Travel\TravelApi\TravelApiAtpcoBookingRequestBuilder;
 use App\Travel\TravelApi\TravelApiTripOrderRequestBuilder;
 use App\Travel\Pricing\ExchangeRateService;
@@ -36,8 +38,11 @@ final class AirOrderService
     ) {}
 
     /** @param array<int, array<string, mixed>> $travellers @param array<string, mixed> $contact */
-    public function create(TravelOffer $offer, Customer $customer, array $travellers, ?string $agencyNumber = null, Collection|array $addons = [], array $manualMarkup = [], bool $sendConfirmation = true, array $contact = [], ?int $ownerUserId = null): Order
+    public function create(TravelOffer $offer, Customer $customer, array $travellers, ?string $agencyNumber = null, Collection|array $addons = [], array $manualMarkup = [], bool $sendConfirmation = true, array $contact = [], ?int $ownerUserId = null, ?CheckoutPaymentAttempt $paymentAttempt = null): Order
     {
+        if ($offer->provider === 'amadeus_sandbox') {
+            throw new RuntimeException('Sandbox offers cannot enter paid checkout. Use the isolated Amadeus test booking flow.');
+        }
         $offer->loadMissing('flightSearch');
         if (! $offer->last_validated_at || $offer->last_validated_at->lt(now()->subMinutes(15))) {
             throw new BookingCreationException(
@@ -77,10 +82,19 @@ final class AirOrderService
             $manualMarkup['type'] ?? null,
             $manualMarkup['value'] ?? null,
         );
+        $source = $paymentAttempt?->client_token_hash ? 'mobile_app' : $this->bookingSource();
+        $bookingUser = auth()->user();
+        if (! $bookingUser && $paymentAttempt?->user_id) {
+            $bookingUser = User::find($paymentAttempt->user_id);
+            $source = $bookingUser?->isAdmin() ? 'admin' : ($bookingUser?->isB2b() ? 'b2b_portal' : $source);
+        }
+        $channel = $bookingUser?->isB2b() ? 'b2b' : ($bookingUser?->isAdmin() ? 'admin' : 'consumer');
 
         try {
             if ($offer->provider === 'fake') {
                 $providerResponse = ['order' => ['id' => 'TEST-'.Str::upper(Str::random(7))]];
+            } elseif ($offer->provider === 'amadeus') {
+                $providerResponse = $this->createAmadeusOrder($offer, $paymentAttempt);
             } else {
                 $isNdc = ! blank(data_get($offer->fare_summary, 'order_offer_id'));
 
@@ -105,27 +119,28 @@ final class AirOrderService
                 previous: $exception,
             );
         }
-        $locator = $this->locator($providerResponse);
+        $locator = $offer->provider === 'amadeus'
+            ? $this->amadeusLocator($providerResponse)
+            : $this->locator($providerResponse);
         if ($locator === '') {
             $this->travelLogger->record('flight', 'booking', $offer->provider, ['offer_id' => $offer->id], [
                 'provider_response_received' => true, 'locator_found' => false,
             ], ['status' => 'failed', 'session_id' => $offer->flightSearch->session_id, 'offer_id' => $offer->id, 'error_message' => 'The travel API response did not contain a booking locator.']);
+            $orderId = $offer->provider === 'amadeus' ? data_get($providerResponse, 'data.id') : null;
             throw new BookingCreationException(
                 'supplier',
                 'The airline response did not include a usable PNR. Your payment is confirmed and Karossy is reviewing the reservation.',
-                'The travel API response did not contain a booking locator.',
+                is_string($orderId) ? 'Amadeus returned order '.$orderId.' without a usable PNR.' : 'The travel API response did not contain a booking locator.',
             );
         }
 
         try {
-            $order = DB::transaction(function () use ($offer, $customer, $travellers, $providerResponse, $locator, $addonRows, $addonTotalMinor, $operatorMarkup, $bookingContact, $ownerUserId): Order {
+            $order = DB::transaction(function () use ($offer, $customer, $travellers, $providerResponse, $locator, $addonRows, $addonTotalMinor, $operatorMarkup, $bookingContact, $ownerUserId, $source, $channel): Order {
             $order = Order::create([
                 'reference' => 'KAR-'.now()->format('ymd').'-'.Str::upper(Str::random(6)),
                 'user_id' => $ownerUserId ?? auth()->id(),
                 'customer_id' => $customer->exists ? $customer->id : null,
-                'channel' => auth()->user()?->isB2b()
-                    ? 'b2b'
-                    : (auth()->user()?->isAdmin() ? 'admin' : 'consumer'),
+                'channel' => $channel,
                 'status' => 'confirmed',
                 'currency' => $offer->currency,
                 'subtotal_minor' => $offer->selling_total_minor,
@@ -143,7 +158,7 @@ final class AirOrderService
                 'provider' => $offer->provider,
                 'provider_locator' => $locator,
                 'status' => 'confirmed',
-                'source' => $this->bookingSource(),
+                'source' => $source,
                 'referrer' => request()->headers->get('referer'),
                 'utm_source' => request()->hasSession() ? request()->session()->get('attribution.utm_source') : null,
                 'utm_medium' => request()->hasSession() ? request()->session()->get('attribution.utm_medium') : null,
@@ -196,7 +211,7 @@ final class AirOrderService
             'funnel_step' => 'booking_created',
             'session_id' => $offer->flightSearch->session_id,
             'source' => $offer->provider,
-            'properties' => ['offer_id' => $offer->id, 'order_id' => $order->id, 'channel' => $order->channel, 'addon_count' => $addons->count(), 'source' => $this->bookingSource()],
+            'properties' => ['offer_id' => $offer->id, 'order_id' => $order->id, 'channel' => $order->channel, 'addon_count' => $addons->count(), 'source' => $source],
             'occurred_at' => now(),
         ]);
 
@@ -223,7 +238,7 @@ final class AirOrderService
 
     public function sendConfirmation(Order $order): void
     {
-        $order->loadMissing('bookings.addons');
+        $order->loadMissing(['bookings.addons', 'bookings.tickets']);
         $customerEmail = data_get($order->customer, 'email');
         if (filter_var($customerEmail, FILTER_VALIDATE_EMAIL)) {
             $booking = $order->bookings->first();
@@ -327,5 +342,43 @@ final class AirOrderService
         }
 
         return '';
+    }
+
+    private function createAmadeusOrder(TravelOffer $offer, ?CheckoutPaymentAttempt $attempt): array
+    {
+        $payload = data_get($attempt?->checkout_payload, 'amadeus_order');
+        $validatedAt = data_get($attempt?->checkout_payload, 'amadeus_validated_at');
+        if (! $attempt?->verified_at || $attempt->status !== 'paid' || $attempt->travel_offer_id !== $offer->id
+            || $attempt->gateway !== 'paystack'
+            || ! is_array($payload) || ! $validatedAt) {
+            throw new RuntimeException('Amadeus reservations require a verified payment for the validated fare.');
+        }
+        if (\Illuminate\Support\Carbon::parse($validatedAt)->lt(now()->subMinutes((int) config('travel.offers.ttl_minutes', 15)))) {
+            throw new RuntimeException('The Amadeus fare quoted at payment has expired and needs review.');
+        }
+        $response = app(EnterpriseClient::class)->createOrder($payload);
+        // Keep supplier identifiers and names for document reconciliation. Passport
+        // details stay in the encrypted checkout and booking fields.
+        return ['data' => [
+            'id' => data_get($response, 'data.id'),
+            'associatedRecords' => data_get($response, 'data.associatedRecords', []),
+            'travelers' => array_map(
+                fn (array $traveler) => ['id' => $traveler['id'], 'name' => $traveler['name']],
+                $payload['data']['travelers'],
+            ),
+            'tickets' => data_get($response, 'data.tickets', []),
+        ]];
+    }
+
+    private function amadeusLocator(array $response): string
+    {
+        if (blank(data_get($response, 'data.id'))) {
+            return '';
+        }
+        $records = collect(data_get($response, 'data.associatedRecords', []))
+            ->filter(fn ($record) => is_string($record['reference'] ?? null) && preg_match('/^[A-Z0-9]{6}$/iD', $record['reference']));
+        $primary = $records->firstWhere('originSystemCode', '1A') ?? $records->first();
+
+        return strtoupper($primary['reference'] ?? '');
     }
 }

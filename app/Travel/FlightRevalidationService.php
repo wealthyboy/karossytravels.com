@@ -26,7 +26,7 @@ final class FlightRevalidationService
     ) {}
 
     /** @return array<string, mixed> */
-    public function revalidate(TravelOffer $offer): array
+    public function revalidate(TravelOffer $offer, bool $recordAnalytics = true): array
     {
         $offer->loadMissing('flightSearch');
         abort_if($offer->expires_at->isPast(), 410, 'This fare has expired. Please search again.');
@@ -45,6 +45,22 @@ final class FlightRevalidationService
                 'validating_airline' => data_get($offer->fare_summary, 'validating_airline'),
                 'refundable' => (bool) data_get($offer->fare_summary, 'refundable', false),
             ];
+        } elseif (in_array($offer->provider, ['amadeus', 'amadeus_sandbox'], true)) {
+            if (! is_array($offer->provider_payload)) {
+                throw new RuntimeException('The original Amadeus offer is unavailable. Please search again.');
+            }
+            $client = $offer->provider === 'amadeus'
+                ? app(\App\Travel\Amadeus\EnterpriseClient::class)
+                : app(\App\Travel\Amadeus\SandboxClient::class);
+            $response = $client->price($offer->provider_payload);
+            $raw = data_get($response, 'data.flightOffers.0');
+            if (! is_array($raw)) {
+                throw new RuntimeException('Amadeus could not confirm this fare. Please search again.');
+            }
+            $matched = app(\App\Travel\Amadeus\OfferMapper::class)->map($raw);
+            if (! $this->sameFlights($offer->itinerary, $matched['segments'])) {
+                throw new RuntimeException('Amadeus returned a different itinerary. Please search again.');
+            }
         } else {
             $requestPayload = $this->requestBuilder->build($offer);
             try {
@@ -79,6 +95,7 @@ final class FlightRevalidationService
         DB::transaction(function () use ($offer, $normalized, $priced, $matched): void {
             $offer->update([
                 'provider_reference' => $normalized->providerReference,
+                'provider_payload' => $matched['provider_payload'] ?? $offer->provider_payload,
                 'provider_total_minor' => $priced['provider_total_minor'],
                 'markup_minor' => $priced['markup_minor'],
                 'markdown_minor' => $priced['markdown_minor'],
@@ -104,15 +121,17 @@ final class FlightRevalidationService
             ]);
         });
 
-        AnalyticsEvent::create([
-            'event' => 'flight_offer_revalidated',
-            'service' => 'flights',
-            'funnel_step' => 'revalidated',
-            'session_id' => $offer->flightSearch->session_id,
-            'source' => $offer->provider,
-            'properties' => ['offer_id' => $offer->id, 'price_changed' => $before !== $offer->fresh()->selling_total_minor],
-            'occurred_at' => now(),
-        ]);
+        if ($recordAnalytics) {
+            AnalyticsEvent::create([
+                'event' => 'flight_offer_revalidated',
+                'service' => 'flights',
+                'funnel_step' => 'revalidated',
+                'session_id' => $offer->flightSearch->session_id,
+                'source' => $offer->provider,
+                'properties' => ['offer_id' => $offer->id, 'price_changed' => $before !== $offer->fresh()->selling_total_minor],
+                'occurred_at' => now(),
+            ]);
+        }
 
         $offer->refresh();
 

@@ -1,0 +1,20 @@
+[Unit]
+Description=Karossy CRM Asterisk event listener
+After=network.target asterisk.service mysql.service
+Wants=asterisk.service
+
+[Service]
+Type=simple
+User=forge
+Group=www-data
+WorkingDirectory=/home/forge/karossytravels.online
+ExecStart=/usr/bin/php artisan telephony:monitor
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target

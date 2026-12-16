@@ -1,9 +1,18 @@
 @extends('layouts.public')
 
-@section('title', 'Booking confirmed')
+@section('title', data_get($booking->details, 'fulfilment') === 'local_request' ? 'Flight request saved' : 'Booking confirmed')
 
 @section('content')
-@include('checkout._confirmation', ['order' => $order, 'booking' => $booking])
+@if(data_get($booking->details, 'fulfilment') === 'local_request')
+    <section class="container py-5">
+        <h1>Flight request saved</h1>
+        <p>Your Karossy reference: <strong>{{ $order->reference }}</strong></p>
+        <p>No seat is reserved and no airline PNR or ticket has been issued. Fare and availability must be checked again before payment.</p>
+        <p>Our team will review your request and help with the next steps.</p>
+    </section>
+@else
+    @include('checkout._confirmation', ['order' => $order, 'booking' => $booking])
+@endif
 @endsection
 
 @push('scripts')

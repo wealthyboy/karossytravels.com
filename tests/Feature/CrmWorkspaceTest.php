@@ -101,6 +101,12 @@ final class CrmWorkspaceTest extends TestCase
         $role->permissions()->detach(Permission::where('name', 'offers.manage')->firstOrFail());
         $this->get(route('crm.travel.flights.index'))->assertOk()->assertDontSee('Homepage Offers');
         $this->get(route('crm.flight-offers.index'))->assertForbidden();
+
+        $owner = User::factory()->create(['account_type' => 'admin']);
+        $owner->roles()->attach(Role::create(['name' => 'super-admin', 'label' => 'Owner']));
+        $this->actingAs($owner)->get(route('crm.flight-offers.index'))->assertOk()
+            ->assertSee('Team chat')->assertSee('data-crm-chat-count', false)
+            ->assertSee('Staff users')->assertSee('Homepage Offers');
     }
 
     public function test_new_booking_is_automatically_owned_by_an_eligible_customer_agent(): void

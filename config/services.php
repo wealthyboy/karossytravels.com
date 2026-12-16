@@ -1,6 +1,12 @@
 <?php
 
 return [
+    'asterisk' => [
+        'host' => env('ASTERISK_AMI_HOST', '127.0.0.1'),
+        'port' => (int) env('ASTERISK_AMI_PORT', 5038),
+        'username' => env('ASTERISK_AMI_USERNAME'),
+        'password' => env('ASTERISK_AMI_PASSWORD'),
+    ],
 
     'google' => [
         'client_id' => env('GOOGLE_CLIENT_ID'),
@@ -20,6 +26,8 @@ return [
 
     'travel' => [
         'provider' => env('TRAVEL_PROVIDER', 'fake'),
+        'flight_provider' => env('FLIGHT_PROVIDER'),
+        'mobile_flight_provider' => env('MOBILE_FLIGHT_PROVIDER'),
         'travel_api' => [
             'environment' => env('TRAVEL_API_ENVIRONMENT', 'cert'),
             // `epr_v2` derives credentials from V1:EPR:PCC:DOMAIN and does not

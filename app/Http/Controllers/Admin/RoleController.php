@@ -33,7 +33,7 @@ final class RoleController extends Controller
             ->paginate(20)
             ->withQueryString();
 
-        return view('admin.roles.index', [
+        return view((request()->routeIs('crm.*') ? 'crm.' : 'admin.').'roles.index', [
             'roles' => $roles,
             'systemRoles' => self::SYSTEM_ROLES,
         ]);
@@ -41,7 +41,7 @@ final class RoleController extends Controller
 
     public function create(): View
     {
-        return view('admin.roles.create', ['permissionGroups' => $this->permissionGroups()]);
+        return view((request()->routeIs('crm.*') ? 'crm.' : 'admin.').'roles.create', ['permissionGroups' => $this->permissionGroups()]);
     }
 
     public function store(StoreRoleRequest $request, AuditLogger $audit): RedirectResponse
@@ -51,13 +51,13 @@ final class RoleController extends Controller
         $role->permissions()->sync($request->validated('permission_ids', []));
         $audit->record('role.created', "Created role {$role->name}.", $role, after: ['name' => $role->name, 'label' => $role->label, 'permission_ids' => $role->permissions()->pluck('permissions.id')->all()]);
 
-        return redirect()->route('admin.roles.edit', $role)
+        return redirect()->route((request()->routeIs('crm.*') ? 'crm.' : 'admin.').'roles.edit', $role)
             ->with('success', 'Role created successfully.');
     }
 
     public function edit(Role $role): View
     {
-        return view('admin.roles.edit', [
+        return view((request()->routeIs('crm.*') ? 'crm.' : 'admin.').'roles.edit', [
             'role' => $role->load(['permissions', 'users']),
             'permissionGroups' => $this->permissionGroups(),
             'isSystem' => $this->isSystem($role),
@@ -82,7 +82,7 @@ final class RoleController extends Controller
         }
         $audit->record('role.updated', "Updated role {$role->name}.", $role, $before, ['name' => $role->name, 'label' => $role->label, 'permission_ids' => $role->permissions()->pluck('permissions.id')->all()]);
 
-        return redirect()->route('admin.roles.edit', $role)
+        return redirect()->route((request()->routeIs('crm.*') ? 'crm.' : 'admin.').'roles.edit', $role)
             ->with('success', 'Role updated successfully.');
     }
 
@@ -99,7 +99,7 @@ final class RoleController extends Controller
         $audit->record('role.deleted', "Deleted role {$role->name}.", $role, ['name' => $role->name, 'label' => $role->label]);
         $role->delete();
 
-        return redirect()->route('admin.roles.index')->with('success', 'Role deleted successfully.');
+        return redirect()->route((request()->routeIs('crm.*') ? 'crm.' : 'admin.').'roles.index')->with('success', 'Role deleted successfully.');
     }
 
     public function bulkDestroy(Request $request, AuditLogger $audit): RedirectResponse

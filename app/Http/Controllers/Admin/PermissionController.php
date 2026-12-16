@@ -30,7 +30,7 @@ final class PermissionController extends Controller
             ->paginate(20)
             ->withQueryString();
 
-        return view('admin.permissions.index', [
+        return view((request()->routeIs('crm.*') ? 'crm.' : 'admin.').'permissions.index', [
             'permissions' => $permissions,
             'systemPermissions' => $this->systemPermissions(),
         ]);
@@ -38,7 +38,7 @@ final class PermissionController extends Controller
 
     public function create(): View
     {
-        return view('admin.permissions.create');
+        return view((request()->routeIs('crm.*') ? 'crm.' : 'admin.').'permissions.create');
     }
 
     public function store(StorePermissionRequest $request, AuditLogger $audit): RedirectResponse
@@ -46,13 +46,13 @@ final class PermissionController extends Controller
         $permission = Permission::create($request->validated());
         $audit->record('permission.created', "Created permission {$permission->name}.", $permission, after: $permission->only(['name', 'label']));
 
-        return redirect()->route('admin.permissions.edit', $permission)
+        return redirect()->route((request()->routeIs('crm.*') ? 'crm.' : 'admin.').'permissions.edit', $permission)
             ->with('success', 'Permission created successfully.');
     }
 
     public function edit(Permission $permission): View
     {
-        return view('admin.permissions.edit', [
+        return view((request()->routeIs('crm.*') ? 'crm.' : 'admin.').'permissions.edit', [
             'permission' => $permission->load('roles'),
             'isSystem' => $this->isSystem($permission),
         ]);
@@ -70,7 +70,7 @@ final class PermissionController extends Controller
         $permission->update($data);
         $audit->record('permission.updated', "Updated permission {$permission->name}.", $permission, $before, $permission->only(['name', 'label']));
 
-        return redirect()->route('admin.permissions.edit', $permission)
+        return redirect()->route((request()->routeIs('crm.*') ? 'crm.' : 'admin.').'permissions.edit', $permission)
             ->with('success', 'Permission updated successfully.');
     }
 
@@ -87,7 +87,7 @@ final class PermissionController extends Controller
         $audit->record('permission.deleted', "Deleted permission {$permission->name}.", $permission, $permission->only(['name', 'label']));
         $permission->delete();
 
-        return redirect()->route('admin.permissions.index')
+        return redirect()->route((request()->routeIs('crm.*') ? 'crm.' : 'admin.').'permissions.index')
             ->with('success', 'Permission deleted successfully.');
     }
 

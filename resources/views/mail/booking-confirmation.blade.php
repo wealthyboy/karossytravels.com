@@ -130,12 +130,26 @@
 
     <!-- Ticketing note for customer checkout bookings -->
     @if(! in_array($order->channel, ['admin', 'b2b'], true))
+    @php
+      $issuedTickets = $booking->provider === 'amadeus'
+          ? $booking->tickets->where('status', 'issued')->filter(fn ($ticket) => filled($ticket->ticket_number))
+          : collect();
+    @endphp
+    @if($issuedTickets->isNotEmpty())
+    <table class="details">
+      <tr><th>Traveller</th><th>E-ticket number</th></tr>
+      @foreach($issuedTickets as $ticket)
+      <tr><td>{{ $ticket->passenger_reference }}</td><td>{{ $ticket->ticket_number }}</td></tr>
+      @endforeach
+    </table>
+    @else
     <div class="note">
       <strong>Ticketing note:</strong> Your airline reservation is confirmed. Ticket issuance and any outstanding
       settlement will be handled through the approved Karossy checkout process.
       If you have any questions,
       please contact <a href="mailto:{{ config('travel.support.email') }}">{{ config('travel.support.email') }}</a>.
     </div>
+    @endif
     @endif
 
     <!-- Booking details table -->

@@ -60,7 +60,13 @@
                 </div>
             </div>
             <div class="public-service-panel d-none" data-public-service-panel="cars"><div class="public-coming-search"><span><i class="bi bi-car-front"></i></span><div><strong>Reliable transportation for your journey</strong><small>Airport transfers, chauffeur-driven cars, daily hire and group transportation.</small></div><div class="public-coming-actions"><a class="btn btn-karossy" href="{{ route('cars.hire') }}">Request Car Hire</a><a class="btn btn-outline-dark" href="{{ route('cars.partners') }}">Join our driver network</a></div></div></div>
-            <div class="public-service-panel d-none" data-public-service-panel="charter"><div class="public-coming-search"><span><i class="bi bi-airplane-engines"></i></span><div><strong>Plan your private flight with Karossy</strong><small>Tell us where you need to go, when you want to travel and how many people are flying. Our charter team will arrange the aircraft, route and support around your plans.</small></div><div class="public-coming-actions"><a class="btn btn-karossy" href="tel:+2347061382134"><i class="bi bi-telephone"></i> Call +234 706 138 2134</a><a class="btn btn-outline-dark" href="mailto:{{ config('travel.support.email') }}?subject=Charter%20flight%20request"><i class="bi bi-envelope"></i> Request a charter</a></div></div></div>
+            <div class="public-service-panel d-none" data-public-service-panel="charter">
+                <div class="public-coming-search">
+                    <span><i class="bi bi-airplane-engines" aria-hidden="true"></i></span>
+                    <div><strong>Do you want to charter a flight?</strong><small>Contact the Karossy charter desk.</small></div>
+                    <div class="public-coming-actions"><a class="btn btn-karossy" href="mailto:{{ config('travel.charter.email') }}"><i class="bi bi-envelope" aria-hidden="true"></i> {{ config('travel.charter.email') }}</a></div>
+                </div>
+            </div>
         </div>
     </div>
 </section>
@@ -229,43 +235,20 @@
 
 <section class="home-charter-section" id="charter-flights" aria-labelledby="home-charter-title">
     <div class="container public-container">
-        <div class="home-charter-heading">
+        <div class="home-charter-feature">
             <div class="home-charter-copy">
                 <span class="public-eyebrow"><i class="bi bi-airplane-engines" aria-hidden="true"></i> Private charter flights</span>
-                <h2 id="home-charter-title">Private flights, <em>your way.</em></h2>
-                <p>Business, leisure or a group journey. Karossy coordinates your charter with Gyro Air, from your first enquiry to a carefully planned itinerary.</p>
+                <h2 id="home-charter-title">Do you want to charter a flight?</h2>
+                <p>Share your route, travel dates and passenger count with our charter team.</p>
+                <a class="home-charter-email" href="mailto:{{ config('travel.charter.email') }}">
+                    <i class="bi bi-envelope" aria-hidden="true"></i>
+                    <span>{{ config('travel.charter.email') }}</span>
+                    <i class="bi bi-arrow-up-right" aria-hidden="true"></i>
+                </a>
             </div>
-            <div class="home-charter-partner"><small>KAROSSY CHARTER PARTNER</small><strong>GYRO AIR</strong><span>Private aviation, together.</span></div>
-        </div>
-        <div class="home-charter-feature" data-gyro-gallery role="region" aria-roledescription="carousel" aria-label="Gyro Air photo gallery">
-            <figure class="home-charter-photo" id="gyro-air-gallery-photo">
-                <img class="is-active" src="{{ asset('images/gyro-air/aircraft.jpg') }}" alt="Gyro Air private jet parked on the apron" width="2364" height="1578" loading="lazy" decoding="async" data-gyro-gallery-slide aria-hidden="false">
-                <img class="gyro-cockpit-slide" src="{{ asset('images/gyro-air/cockpit.jpg') }}" alt="Gyro Air pilots seated in the aircraft cockpit" width="1920" height="1276" loading="lazy" decoding="async" data-gyro-gallery-slide aria-hidden="true">
-                <figcaption><span>PLANNED AROUND YOU</span><strong>Your schedule. Your aircraft. Your journey.</strong></figcaption>
+            <figure class="home-charter-photo">
+                <img src="{{ asset('images/ads/charter-private-jet-traveller.jpg') }}" alt="A traveller approaching a private jet" width="2006" height="784" loading="lazy" decoding="async">
             </figure>
-            <div class="home-charter-gallery-nav">
-                <div><strong>A closer look at Gyro Air</strong><span>Explore the aircraft and cockpit.</span><button class="home-charter-gallery-playback" type="button" data-gyro-gallery-playback aria-label="Pause Gyro Air slideshow" aria-pressed="false"><i class="bi bi-pause-fill" aria-hidden="true"></i><span data-gyro-gallery-playback-label>Pause slideshow</span></button></div>
-                <div class="home-charter-gallery-choices" role="group" aria-label="Choose a Gyro Air photo">
-                    <button type="button" aria-label="Show aircraft photo" aria-pressed="true" aria-controls="gyro-air-gallery-photo" data-gyro-gallery-select data-gyro-label="Aircraft">
-                        <img src="{{ asset('images/gyro-air/aircraft.jpg') }}" alt="" width="90" height="60" loading="lazy"><span>Aircraft</span>
-                    </button>
-                    <button type="button" aria-label="Show cockpit photo" aria-pressed="false" aria-controls="gyro-air-gallery-photo" data-gyro-gallery-select data-gyro-label="Cockpit">
-                        <img src="{{ asset('images/gyro-air/cockpit.jpg') }}" alt="" width="90" height="60" loading="lazy"><span>Cockpit</span>
-                    </button>
-                </div>
-                <span class="visually-hidden" data-gyro-gallery-status role="status" aria-live="off">Photo 1 of 2: Aircraft</span>
-            </div>
-            <div class="home-charter-footer">
-                <div class="home-charter-benefits" aria-label="Charter travel support">
-                    <span><i class="bi bi-clock-history" aria-hidden="true"></i> Fly on your schedule</span>
-                    <span><i class="bi bi-people" aria-hidden="true"></i> Private, corporate &amp; group travel</span>
-                    <span><i class="bi bi-headset" aria-hidden="true"></i> Dedicated travel specialist</span>
-                </div>
-                <div class="home-charter-actions">
-                    <a class="btn btn-karossy" href="tel:+2347061382134"><i class="bi bi-telephone" aria-hidden="true"></i> Call +234 706 138 2134</a>
-                    <a class="home-charter-contact" href="mailto:{{ config('travel.support.email') }}?subject=Charter%20flight%20request&amp;body=Hello%20Karossy%2C%0A%0AI%20would%20like%20to%20request%20a%20charter%20flight.%0A%0ADeparture%3A%0ADestination%3A%0ATravel%20date%3A%0ANumber%20of%20passengers%3A%0A%0AThank%20you."><i class="bi bi-envelope" aria-hidden="true"></i><span>Email our charter desk</span><i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
-                </div>
-            </div>
         </div>
     </div>
 </section>
@@ -298,7 +281,7 @@
         </div>
     </section>
 @endif
-<section class="home-app-section"><div class="container public-container"><div><span class="public-eyebrow">The Karossy app</span><h2>Make every journey easier from your phone.</h2><p>Download the Karossy app to search, book and manage flights, hotels, visa support and travel updates wherever you go.</p><span class="visually-hidden">Plan, book and manage your trip anywhere.</span><div class="app-store-actions"><a href="https://apps.apple.com/" target="_blank" rel="noopener noreferrer" aria-label="Open the Apple App Store"><i class="bi bi-apple"></i><small><span class="app-store-copy-desktop">Get it on</span><span class="app-store-copy-mobile">Download on</span></small><strong>App Store</strong></a><a href="https://play.google.com/store/apps" target="_blank" rel="noopener noreferrer" aria-label="Open Google Play"><i class="bi bi-google-play"></i><small><span class="app-store-copy-desktop">Get it on</span><span class="app-store-copy-mobile">Download on</span></small><strong>Google Play</strong></a></div></div><div class="app-phone-preview"><span class="phone-logo"><img src="{{ asset('favicon.jpg') }}" alt=""> KAROSSY</span><small>YOUR NEXT TRIP</small><h3>Everything you need, ready when you are.</h3><div><i class="bi bi-airplane-fill"></i><span><strong>Lagos to London</strong><small>Trip details and updates in one place</small></span></div></div></div></section>
+<section class="home-app-section"><div class="container public-container"><div><span class="public-eyebrow">The Karossy app</span><h2>Make every journey easier from your phone.</h2><p>Download the Karossy app to search, book and manage flights, hotels, visa support and travel updates wherever you go.</p><span class="visually-hidden">Plan, book and manage your trip anywhere.</span><div class="app-store-actions"><a href="https://apps.apple.com/" target="_blank" rel="noopener noreferrer" aria-label="Open the Apple App Store"><i class="bi bi-apple"></i><small><span class="app-store-copy-desktop">Get it on</span><span class="app-store-copy-mobile">Download on</span></small><strong>App Store</strong></a><a href="https://play.google.com/store/apps" target="_blank" rel="noopener noreferrer" aria-label="Open Google Play"><i class="bi bi-google-play"></i><small><span class="app-store-copy-desktop">Get it on</span><span class="app-store-copy-mobile">Download on</span></small><strong>Google Play</strong></a></div></div><div class="app-phone-preview"><span class="phone-logo"><img src="{{ asset('karossy-bird-mark.png') }}" alt="" width="32" height="16"> KAROSSY</span><small>YOUR NEXT TRIP</small><h3>Everything you need, ready when you are.</h3><div><i class="bi bi-airplane-fill"></i><span><strong>Lagos to London</strong><small>Trip details and updates in one place</small></span></div></div></div></section>
 <section class="home-study-section" id="student-study-program" aria-labelledby="home-study-title">
     <div class="container public-container">
         <div class="home-study-feature">

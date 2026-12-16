@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
+use App\Support\PublicCookieConsent;
 use App\Http\Requests\FlightSearchRequest;
 use App\Http\Responses\ApiResponse;
 use App\Travel\FlightSearchService;
@@ -20,7 +21,7 @@ final class FlightSearchController extends Controller
         $criteria = $request->validated();
         $criteria['currency'] = $currencyResolver->resolve($request);
         try {
-            $result = $service->search($criteria);
+            $result = $service->search($criteria, PublicCookieConsent::allowsAnalytics($request));
         } catch (Throwable $exception) {
             report($exception);
 
@@ -35,7 +36,7 @@ final class FlightSearchController extends Controller
 
         return ApiResponse::success(
             $request,
-            ['offers' => $result['offers']],
+            ['offers' => $result['offers'], 'airline_names' => $result['airline_names']],
             [
                 'currency' => $result['currency'],
                 'search_id' => $result['search_id'],

@@ -31,7 +31,7 @@ final class DisplayCurrencyResolver
 
         // Signed-in customers keep their saved preference across devices.
         $accountCurrency = strtoupper((string) $request->user()?->currency_code);
-        if (in_array($accountCurrency, $supported, true)) {
+        if ($selected !== 'AUTO' && in_array($accountCurrency, $supported, true)) {
             return $accountCurrency;
         }
 
@@ -44,15 +44,39 @@ final class DisplayCurrencyResolver
 
     private function countryCode(Request $request): ?string
     {
-        // Prefer a trusted hosting/CDN country header because it avoids a second
-        // network request and is normally more reliable at the edge.
-        foreach (['CF-IPCountry', 'X-Country-Code', 'X-AppEngine-Country'] as $header) {
-            if ($request->header($header)) {
-                return strtoupper((string) $request->header($header));
+        foreach (['CF-IPCountry', 'X-AppEngine-Country'] as $header) {
+            if ($country = $this->normalizeCountry($request->header($header))) {
+                return $country;
             }
         }
-        if ($request->ip() === '127.0.0.1' || $request->ip() === '::1') {
+        $country = $this->countryFromIp($request->ip());
+        if ($country !== null) {
+            return $country;
+        }
+
+        if ($request->header('X-Client-Platform') === 'mobile') {
+            return $this->normalizeCountry($request->header('X-Country-Code'));
+        }
+
+        return null;
+    }
+
+    private function countryFromIp(?string $ip): ?string
+    {
+        $address = $ip === null ? false : inet_pton($ip);
+        if ($address !== false && strlen($address) === 16 && str_starts_with($address, str_repeat("\0", 10)."\xff\xff")) {
+            $ip = inet_ntop(substr($address, 12));
+        }
+
+        if (in_array($ip, ['127.0.0.1', '::1'], true) && ! app()->isProduction()) {
             return config('travel.currency.local_country', 'NG');
+        }
+        if (! filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_GLOBAL_RANGE)) {
+            return null;
+        }
+
+        if ($this->isNigerianIp($ip)) {
+            return 'NG';
         }
         if (! config('travel.currency.geo_lookup_enabled')) {
             return null;
@@ -60,15 +84,47 @@ final class DisplayCurrencyResolver
 
         // Cache only the country code and hash the cache key so a readable visitor
         // IP address is not retained by this feature.
-        return Cache::remember('travel:country:'.sha1((string) $request->ip()), now()->addDay(), function () use ($request): ?string {
+        return $this->normalizeCountry(Cache::remember('travel:country:'.sha1($ip), now()->addDay(), function () use ($ip): ?string {
             try {
-                $url = str_replace('{ip}', (string) $request->ip(), (string) config('travel.currency.geo_url'));
+                $url = str_replace('{ip}', rawurlencode($ip), (string) config('travel.currency.geo_url'));
                 $response = Http::acceptJson()->timeout(3)->get($url);
 
-                return $response->successful() ? strtoupper((string) $response->json('country_code')) : null;
+                return $response->successful() ? $this->normalizeCountry($response->json('country_code')) : null;
             } catch (Throwable) {
                 return null;
             }
-        });
+        }));
+    }
+
+    private function isNigerianIp(string $ip): bool
+    {
+        $address = inet_pton($ip);
+        $ranges = require resource_path('data/nigerian-ip-ranges.php');
+        $low = 0;
+        $high = count($ranges) - 1;
+
+        while ($low <= $high) {
+            $middle = intdiv($low + $high, 2);
+            [$first, $last] = $ranges[$middle];
+            $start = inet_pton($first);
+            $version = strlen($address) <=> strlen($start);
+            $comparison = $version ?: strcmp($address, $start);
+            if ($comparison < 0) {
+                $high = $middle - 1;
+            } elseif ($version > 0 || strcmp($address, inet_pton($last)) > 0) {
+                $low = $middle + 1;
+            } else {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function normalizeCountry(mixed $value): ?string
+    {
+        $country = is_string($value) ? strtoupper(trim($value)) : '';
+
+        return preg_match('/^[A-Z]{2}$/D', $country) && ! in_array($country, ['XX', 'ZZ'], true) ? $country : null;
     }
 }

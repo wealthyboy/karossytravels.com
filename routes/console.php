@@ -18,3 +18,6 @@ Artisan::command('travel-api:authenticate {--force : Discard the cached token an
 })->purpose('Authenticate with the private travel API and cache the access token securely');
 
 Schedule::command('bookings:expire-holds')->hourly();
+
+Schedule::command('crm:sync-zoho-mail')->everyMinute()->withoutOverlapping(60);
+Schedule::command('crm:route-chats')->everyMinute()->withoutOverlapping();

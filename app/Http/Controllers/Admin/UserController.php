@@ -18,12 +18,12 @@ final class UserController extends Controller
             ->when(request('q'), fn ($query, string $search) => $query->where(fn ($query) => $query->where('name', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%")->orWhere('company_name', 'like', "%{$search}%")))
             ->latest()->paginate(20)->withQueryString();
 
-        return view('admin.users.index', ['users' => $users]);
+        return view((request()->routeIs('crm.*') ? 'crm.' : 'admin.').'users.index', ['users' => $users]);
     }
 
     public function create(): View
     {
-        return view('admin.users.create', ['roles' => Role::orderBy('label')->get()]);
+        return view((request()->routeIs('crm.*') ? 'crm.' : 'admin.').'users.create', ['roles' => Role::orderBy('label')->get()]);
     }
 
     public function store(StoreUserRequest $request, AuditLogger $audit): RedirectResponse
@@ -38,6 +38,6 @@ final class UserController extends Controller
         $user->roles()->sync($roleIds);
         $audit->record('user.created', "Created {$user->account_type} user {$user->email}.", $user, after: $user->only(['name', 'email', 'account_type', 'company_name', 'currency_code', 'status']));
 
-        return redirect()->route('admin.users.index')->with('success', 'User created successfully.');
+        return redirect()->route((request()->routeIs('crm.*') ? 'crm.' : 'admin.').'users.index')->with('success', 'User created successfully.');
     }
 }
